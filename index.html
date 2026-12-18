@@ -195,7 +195,10 @@ const TD={
  mat:[['K2','até 4 anos'],['K1','5 anos'],['P1','1º EF'],['P2','2º EF'],['P3','3º EF'],['P4','4º EF'],['P5','5º EF'],['P6','6º EF'],['M1','7º EF'],['M2','8º EF'],['M3','9º EF'],['H','Ensino Médio']],
  port:[['I2','até 4 anos'],['I1','5 anos'],['P1','1º EF'],['P2','2º EF'],['P3','3º EF'],['P4','4º EF'],['P5','5º EF'],['P6','6º EF'],['M1','7º EF'],['M2','8º EF'],['M3','9º EF'],['H','Ensino Médio']],
  ing:[['K','até 5 anos'],['P2','1º ao 3º EF'],['P1','4º ao 6º EF'],['M','7º ao 9º EF'],['H','Ensino Médio']]};
-const estDe=(c,m)=>c==='diag'?(TD[m]||[]).map(x=>x[0]):(EST[m]||[]);
+// Testes de assimilação existem só nestas faixas de estágio
+const ASSIM={mat:['4A','O'],port:['4A','L'],ing:['7A','O']};
+const faixa=m=>{const l=EST[m]||[],f=ASSIM[m];return f?l.slice(l.indexOf(f[0]),l.indexOf(f[1])+1):l};
+const estDe=(c,m)=>c==='diag'?(TD[m]||[]).map(x=>x[0]):c==='assim'?faixa(m):(EST[m]||[]);
 const serieTD=it=>it.cat==='diag'?((TD[it.mat]||[]).find(x=>x[0]===it.est)||[])[1]||'':'';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -229,7 +232,7 @@ function render(){
  const q=$('busca').value.trim().toLowerCase(),fm=$('fmat').value,sb=$('sobaixo').checked;
  const vis=itens.filter(it=>(!fCat||it.cat===fCat)&&(!fm||it.mat===fm)&&(!sb||estado(it)!=='ok')&&(!q||(nomeDe(it)+' '+cat(it.cat).nome+' '+mat(it.mat).nome+' '+(it.est||'')).toLowerCase().includes(q)));
  if(!carregou){$('lista').innerHTML='';return}
- if(!itens.length){$('lista').innerHTML=`<div class="empty"><h3>Nenhum item cadastrado ainda</h3><p>Use <b>Gerar por estágio</b> para criar de uma vez os testes de assimilação de Matemática A a O, por exemplo, ou <b>+ Novo item</b> para cadastrar um por um.</p><p><button class="btn pri" id="bTD" ${somenteLeitura?'disabled':''}>Criar todos os testes diagnósticos</button></p><p class="note">Cria os 29 TDs do guia: Matemática K2 a H, Português I2 a H e Inglês K a H, com mínimo 3.</p></div>`;return}
+ if(!itens.length){$('lista').innerHTML=`<div class="empty"><h3>Nenhum item cadastrado ainda</h3><p>Use <b>Gerar por estágio</b> para criar de uma vez os testes de assimilação de Matemática A a O, por exemplo, ou <b>+ Novo item</b> para cadastrar um por um.</p><p class="chips" style="justify-content:center"><button class="btn pri" data-cat="diag" ${somenteLeitura?'disabled':''}>Criar todos os testes diagnósticos</button><button class="btn pri" data-cat="assim" ${somenteLeitura?'disabled':''}>Criar todos os testes de assimilação</button></p><p class="note">Diagnósticos: Matemática K2 a H, Português I2 a H, Inglês K a H. Assimilação: Matemática 4A a O, Português 4A a L, Inglês 7A a O. Todos com mínimo 3.</p></div>`;return}
  if(!vis.length){$('lista').innerHTML=`<div class="empty"><h3>Nada encontrado</h3><p>Mude a busca ou os filtros.</p></div>`;return}
  $('lista').innerHTML=CATS.map(c=>{
   const its=vis.filter(i=>cat(i.cat).id===c.id).sort((a,b)=>MATS.findIndex(m=>m.id===a.mat)-MATS.findIndex(m=>m.id===b.mat)||ordEst(a)-ordEst(b)||nomeDe(a).localeCompare(nomeDe(b),'pt'));
@@ -285,8 +288,8 @@ async function movimentar(id,tipo,q,obs){
 }
 
 $('lista').addEventListener('click',async e=>{
- if(e.target.id==='bTD'){if(!api||!carregou)return;e.target.disabled=true;status('Criando os testes diagnósticos…');
-  const l=[];for(const m of ['mat','port','ing'])for(const[c]of TD[m])if(!itens.some(i=>i.cat==='diag'&&i.mat===m&&i.est===c&&!i.nome))l.push({cat:'diag',mat:m,est:c,nome:'',qtd:0,min:3});
+ const ct=e.target.dataset.cat;if(ct){if(!api||!carregou)return;e.target.disabled=true;status('Criando os itens…');
+  const l=[];for(const m of ['mat','port','ing'])for(const c of estDe(ct,m))if(!itens.some(i=>i.cat===ct&&i.mat===m&&i.est===c&&!i.nome))l.push({cat:ct,mat:m,est:c,nome:'',qtd:0,min:3});
   try{await api.criarVarios(l);status('')}catch(err){status('');falha(err);e.target.disabled=false}return}
  const a=e.target.closest('[data-a]');if(!a)return;const id=a.closest('.row').dataset.id;const it=itens.find(i=>i.id===id);if(!it)return;
  if(a.dataset.a==='mais')movimentar(id,'entrada',1,'');
