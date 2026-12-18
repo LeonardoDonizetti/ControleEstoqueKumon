@@ -9,10 +9,29 @@ const ABA_I = 'Itens', ABA_M = 'Movimentacoes';
 const CI = ['id', 'cat', 'mat', 'est', 'nome', 'qtd', 'min', 'at'];
 const CM = ['t', 'item', 'nomeItem', 'tipo', 'q', 'antes', 'depois', 'obs'];
 
-function doGet() {
+function doGet(e) {
+  // Chamado pelo GitHub Pages: ?fn=listar devolve os dados em JSON
+  if (e && e.parameter && e.parameter.fn === 'listar') return json_({ ok: true, data: estado_() });
   return HtmlService.createHtmlOutputFromFile('index')
     .setTitle('Estoque de materiais')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// Chamado pelo GitHub Pages para gravar: corpo {fn, args}
+function doPost(e) {
+  const permitidas = { listar: listar, movimentar: movimentar, salvarItem: salvarItem, criarVarios: criarVarios, excluirItem: excluirItem };
+  try {
+    const req = JSON.parse(e.postData.contents);
+    const f = permitidas[req.fn];
+    if (!f) throw new Error('Função desconhecida');
+    return json_({ ok: true, data: f.apply(null, req.args || []) });
+  } catch (err) {
+    return json_({ ok: false, erro: String(err && err.message || err) });
+  }
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
 function aba_(nome, cols) {

@@ -20,7 +20,7 @@ header{background:var(--ink);color:var(--bg);padding:20px 16px 0}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 header .wrap{padding:0}
 h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800}
-.sub{margin:0 0 16px;opacity:.75}
+.sub{margin:0 0 16px;opacity:.75}.lnk{background:none;border:0;color:inherit;text-decoration:underline;padding:0 4px;min-height:32px}
 .kpis{display:flex;flex-wrap:wrap;gap:10px 28px;margin-bottom:16px}
 .kpi b{display:block;font-size:30px;line-height:1.1;font-weight:800}
 .kpi span{font-size:14px;opacity:.75}
@@ -88,7 +88,7 @@ pre{background:var(--soft);padding:14px;border-radius:10px;white-space:pre-wrap;
 <header>
 <div class="wrap">
 <h1>Estoque de materiais</h1>
-<p class="sub">Testes diagnósticos, testes de assimilação, textbooks e livrinhos, por matéria e estágio.</p>
+<p class="sub">Testes diagnósticos, testes de assimilação, textbooks e livrinhos, por matéria e estágio. <button id="bConf" class="lnk" hidden>Trocar planilha</button></p>
 <div class="kpis" id="kpis"></div>
 <nav role="tablist">
 <button role="tab" data-v="estoque" aria-selected="true">Estoque</button>
@@ -165,6 +165,14 @@ pre{background:var(--soft);padding:14px;border-radius:10px;white-space:pre-wrap;
 <label>Estoque mínimo de cada<input type="number" id="gMin" min="0" step="1" value="3"></label>
 <p class="note" id="gInfo" style="margin:0"></p>
 <div class="acts"><button type="button" class="btn" data-close>Cancelar</button><button class="btn pri">Gerar</button></div>
+</form></dialog>
+
+<dialog id="dConf"><form method="dialog" id="fConf">
+<h3>Conectar à planilha</h3>
+<p style="margin:0">Cole o <b>URL do app da Web</b> que o Apps Script mostrou ao implantar. Ele começa com <code>https://script.google.com/macros/s/</code> e termina com <code>/exec</code>. Só precisa fazer isso uma vez em cada aparelho.</p>
+<label>URL do app da Web<input id="cUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" required></label>
+<p class="note" id="cErr" style="margin:0"></p>
+<div class="acts"><button type="button" class="btn" data-close id="cCancel">Cancelar</button><button class="btn pri" id="cOk">Conectar</button></div>
 </form></dialog>
 
 <dialog id="dMsg"><form method="dialog"><h3 id="msgTit"></h3><p id="msgTxt" style="margin:0"></p><div class="acts"><button class="btn" value="no" id="msgNo">Cancelar</button><button class="btn pri" value="yes" id="msgYes">OK</button></div></form></dialog>
@@ -326,6 +334,36 @@ function apiPlanilha(){
   excluir:id=>w('excluirItem',id),
   criarVarios:l=>w('criarVarios',l)};
 }
+const CHAVE_URL='estoque.planilhaUrl';
+const lerUrl=()=>{try{return localStorage.getItem(CHAVE_URL)||''}catch{return''}};
+const urlValida=u=>/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(u.trim());
+function apiHttp(url){
+ const resp=async r=>{if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(!j.ok)throw new Error(j.erro||'Erro na planilha');return j.data};
+ const get=()=>fetch(url+'?fn=listar').then(resp);
+ const post=(fn,...args)=>fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args})}).then(resp);
+ const w=async(fn,...a)=>aplicar(await post(fn,...a));
+ return{
+  testar:get,
+  iniciar(){const atualiza=()=>{if(!salvando.size)get().then(aplicar,()=>status('Não foi possível ler a planilha. Confira a internet; tentando de novo em 30 s.'))};atualiza();setInterval(atualiza,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)atualiza()})},
+  movimentar:(it,tipo,q,obs)=>w('movimentar',it.id,tipo,q,obs,nomeDe(it)),
+  salvarItem:(id,d)=>w('salvarItem',id||'',{...d,nomeItem:nomeDe(d)}),
+  excluir:id=>w('excluirItem',id),
+  criarVarios:l=>w('criarVarios',l)};
+}
+function pedirUrl(){
+ $('cUrl').value=lerUrl();$('cErr').textContent='';$('cCancel').hidden=!lerUrl();$('dConf').showModal();
+}
+$('bConf').addEventListener('click',pedirUrl);
+$('dConf').addEventListener('cancel',e=>{if(!lerUrl())e.preventDefault()});
+$('fConf').addEventListener('submit',async e=>{
+ e.preventDefault();const u=$('cUrl').value.trim();
+ if(!urlValida(u)){$('cErr').textContent='Esse não parece o URL do app da Web. Ele termina com /exec.';return}
+ $('cOk').disabled=true;$('cErr').textContent='Testando a conexão…';
+ try{const a=apiHttp(u);aplicar(await a.testar());try{localStorage.setItem(CHAVE_URL,u)}catch{}
+  $('dConf').close();if(api)location.reload();else{api=a;api.iniciar()}}
+ catch(err){$('cErr').textContent='Não consegui ler a planilha por esse link. Confira se a implantação está como "Qualquer pessoa" e se o Code.gs é a versão mais nova.'}
+ finally{$('cOk').disabled=false}
+});
 function apiClaude(db){
  return{
   iniciar(timer){
@@ -352,9 +390,13 @@ function apiClaude(db){
 render();kpis();
 (async()=>{
  if(typeof google!=='undefined'&&google.script?.run){api=apiPlanilha();api.iniciar();return}
+ if(!window.claude?.use){
+  $('bConf').hidden=false;const u=lerUrl();
+  if(u){status('Carregando a planilha…');api=apiHttp(u);api.iniciar()}else{status('Conecte a planilha do Google para começar.');pedirUrl()}
+  return}
  const timer=setTimeout(()=>{if(!carregou)status('Não foi possível carregar o estoque ainda. Verifique a conexão; a página tenta de novo sozinha.')},10000);
- const db=await window.claude?.use?.('db').catch(()=>null);
- if(!db){clearTimeout(timer);status('Abra esta página pelo link do Claude ou pelo app da planilha do Google para usar o estoque.');return}
+ const db=await window.claude.use('db').catch(()=>null);
+ if(!db){clearTimeout(timer);status('Entre na sua conta do Claude para usar o estoque por este link.');return}
  api=apiClaude(db);api.iniciar(timer);
 })();
 }
