@@ -45,3 +45,6 @@ O site **https://leonardodonizetti.github.io/ControleEstoqueKumon/** é só a te
 A mesma `index.html` detecta onde está rodando:
 - **GitHub Pages ou qualquer site:** na planilha, pelo URL do app da Web, com senha.
 - **Link do Claude:** no banco do artifact (dados separados da planilha).
+
+## Instalar como app
+O site é um PWA (`manifest.webmanifest`, `sw.js`, `icons/`). No menu **Mais → Instalar como app** aparece o botão de instalar (Chrome/Edge/Android) ou as instruções do iPhone (Compartilhar → Adicionar à Tela de Início). O service worker sempre busca a versão nova primeiro e só usa a cópia guardada sem internet; as chamadas à planilha não passam por ele.

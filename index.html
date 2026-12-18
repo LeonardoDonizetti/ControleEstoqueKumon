@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Estoque de materiais</title>
 <meta name="claude:search" content="Controle de estoque de materiais didáticos: testes diagnósticos, testes de assimilação, textbooks e livrinhos de leitura, por matéria e estágio. A pessoa registra entradas e saídas, vê o que está abaixo do mínimo e gera uma lista de reposição para copiar. Visual limpo em branco com faixas coloridas por categoria, como um painel de almoxarifado.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14171c">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Estoque">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -135,6 +141,7 @@ pre{background:var(--soft);padding:14px;border-radius:10px;white-space:pre-wrap;
 <button id="bNovo">Cadastrar item</button>
 <button id="bCompletar">Completar catálogo</button>
 <button id="bGerar">Gerar itens por estágio</button>
+<button id="bInstalar" hidden>Instalar como app</button>
 <button id="bConf" hidden>Trocar senha ou planilha</button>
 </div></details>
 </div>
@@ -203,6 +210,14 @@ pre{background:var(--soft);padding:14px;border-radius:10px;white-space:pre-wrap;
 <label id="cUrlBox">URL do app da Web (Apps Script)<input id="cUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
 <p class="note" id="cErr" style="margin:0"></p>
 <div class="acts"><button type="button" class="btn" data-close id="cCancel">Cancelar</button><button class="btn pri" id="cOk">Entrar</button></div>
+</form></dialog>
+
+<dialog id="dInst"><form method="dialog">
+<h3>Instalar como app</h3>
+<p style="margin:0"><b>iPhone ou iPad (Safari):</b> toque em Compartilhar (o quadrado com a seta para cima) e depois em <b>Adicionar à Tela de Início</b>.</p>
+<p style="margin:0"><b>Android (Chrome):</b> toque nos três pontinhos e depois em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</p>
+<p style="margin:0"><b>Computador (Chrome ou Edge):</b> clique no ícone de instalar no fim da barra de endereço, ou nos três pontinhos → <b>Instalar Estoque</b>.</p>
+<div class="acts"><button class="btn pri">Entendi</button></div>
 </form></dialog>
 
 <dialog id="dMsg"><form method="dialog"><h3 id="msgTit"></h3><p id="msgTxt" style="margin:0"></p><div class="acts"><button class="btn" value="no" id="msgNo">Cancelar</button><button class="btn pri" value="yes" id="msgYes">OK</button></div></form></dialog>
@@ -411,6 +426,17 @@ $('fGer').addEventListener('submit',async e=>{
 $('bCopiar').addEventListener('click',async()=>{const l=renderRepor();const hoje=new Date().toLocaleDateString('pt-BR');const txt=`Reposição de materiais (${hoje})\n`+(l.length?l.map(i=>`- ${nomeDe(i)}: pedir ${pedir(i)} (tem ${i.qtd})`).join('\n'):'Nada para repor.');try{await navigator.clipboard.writeText(txt);$('copiado').textContent='Copiado.'}catch{$('copiado').textContent='Não deu para copiar automaticamente. Selecione a tabela e copie.'}setTimeout(()=>$('copiado').textContent='',4000)});
 
 addEventListener('claude:export',e=>e.detail.setRows('#lista',itens.map(i=>({Item:nomeDe(i),Categoria:cat(i.cat).nome,'Matéria':mat(i.mat).nome,'Estágio':i.est||'',Quantidade:i.qtd,'Mínimo':i.min}))));
+
+// app instalável (fora do Claude)
+let convite=null;
+const instalado=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if(!window.claude?.use&&'serviceWorker' in navigator&&isSecureContext){
+ navigator.serviceWorker.register('sw.js').catch(()=>{});
+ if(!instalado())$('bInstalar').hidden=false;
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();convite=e;if(!instalado())$('bInstalar').hidden=false});
+addEventListener('appinstalled',()=>{$('bInstalar').hidden=true;convite=null});
+$('bInstalar').addEventListener('click',async()=>{if(convite){convite.prompt();try{await convite.userChoice}catch{}convite=null}else $('dInst').showModal()});
 
 // dados: no Claude usa o banco do artifact; no Google Apps Script usa a planilha
 const pegaItens=l=>l.map(x=>{const id=String(x.id),v=(pend.has(id)||voando.has(id))&&itens.find(i=>i.id===id);return v?{...v}:({id:String(x.id),cat:String(x.cat||'outro'),mat:String(x.mat||''),est:String(x.est||''),nome:String(x.nome||''),qtd:num(x.qtd),min:num(x.min)})});
