@@ -122,6 +122,7 @@ pre{background:var(--soft);padding:14px;border-radius:10px;white-space:pre-wrap;
 <button class="chip" id="sobaixo" aria-pressed="false" style="--c:var(--amber)">Falta</button>
 <details class="menu" id="menu"><summary class="btn" aria-label="Gerenciar">Mais</summary><div class="pop">
 <button id="bNovo">Cadastrar item</button>
+<button id="bCompletar">Completar catálogo</button>
 <button id="bGerar">Gerar itens por estágio</button>
 <button id="bConf" hidden>Trocar planilha</button>
 </div></details>
@@ -212,10 +213,17 @@ const TD={
  mat:[['K2','até 4 anos'],['K1','5 anos'],['P1','1º EF'],['P2','2º EF'],['P3','3º EF'],['P4','4º EF'],['P5','5º EF'],['P6','6º EF'],['M1','7º EF'],['M2','8º EF'],['M3','9º EF'],['H','Ensino Médio']],
  port:[['I2','até 4 anos'],['I1','5 anos'],['P1','1º EF'],['P2','2º EF'],['P3','3º EF'],['P4','4º EF'],['P5','5º EF'],['P6','6º EF'],['M1','7º EF'],['M2','8º EF'],['M3','9º EF'],['H','Ensino Médio']],
  ing:[['K','até 5 anos'],['P2','1º ao 3º EF'],['P1','4º ao 6º EF'],['M','7º ao 9º EF'],['H','Ensino Médio']]};
-// Testes de assimilação existem só nestas faixas de estágio
-const ASSIM={mat:['4A','O'],port:['4A','L'],ing:['7A','O']};
-const faixa=m=>{const l=EST[m]||[],f=ASSIM[m];return f?l.slice(l.indexOf(f[0]),l.indexOf(f[1])+1):l};
-const estDe=(c,m)=>c==='diag'?(TD[m]||[]).map(x=>x[0]):c==='assim'?faixa(m):(EST[m]||[]);
+// Faixas de estágio em que cada material existe (matéria ausente = não existe)
+const FAIXA={
+ assim:{mat:['4A','O'],port:['4A','L'],ing:['7A','O']},
+ livro:{port:['7A','6A']},
+ textbook:{ing:['7A','O']}};
+const faixa=(c,m)=>{const l=EST[m]||[],f=FAIXA[c][m];return f?l.slice(l.indexOf(f[0]),l.indexOf(f[1])+1):[]};
+const estDe=(c,m)=>c==='diag'?(TD[m]||[]).map(x=>x[0]):FAIXA[c]?faixa(c,m):(EST[m]||[]);
+const CATALOGO=['diag','assim','textbook','livro'];
+function faltantes(){const l=[];for(const c of CATALOGO)for(const m of ['mat','port','ing'])for(const e of estDe(c,m))if(!itens.some(i=>i.cat===c&&i.mat===m&&i.est===e&&!i.nome))l.push({cat:c,mat:m,est:e,nome:'',qtd:0,min:3});return l}
+async function completar(btn){if(!api||!carregou)return;const l=faltantes();if(!l.length){aviso('Catálogo completo','Todos os itens do catálogo já estão cadastrados.');return}
+ if(btn)btn.disabled=true;status(`Criando ${l.length} itens…`);try{await api.criarVarios(l);status('')}catch(err){status('');falha(err);if(btn)btn.disabled=false}}
 const serieTD=it=>it.cat==='diag'?((TD[it.mat]||[]).find(x=>x[0]===it.est)||[])[1]||'':'';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -252,7 +260,7 @@ function render(){
  const q=$('busca').value.trim().toLowerCase(),fm=$('fmat').value,sb=$('sobaixo').getAttribute('aria-pressed')==='true';
  const vis=itens.filter(it=>(!fCat||it.cat===fCat)&&(!fm||it.mat===fm)&&(!sb||estado(it)!=='ok')&&(!q||(nomeDe(it)+' '+cat(it.cat).nome+' '+mat(it.mat).nome+' '+(it.est||'')).toLowerCase().includes(q)));
  if(!carregou){$('lista').innerHTML='';return}
- if(!itens.length){$('lista').innerHTML=`<div class="empty"><h3>Nenhum item cadastrado ainda</h3><p>Use <b>Gerar por estágio</b> para criar de uma vez os testes de assimilação de Matemática A a O, por exemplo, ou <b>+ Novo item</b> para cadastrar um por um.</p><p class="chips" style="justify-content:center"><button class="btn pri" data-cat="diag" ${somenteLeitura?'disabled':''}>Criar todos os testes diagnósticos</button><button class="btn pri" data-cat="assim" ${somenteLeitura?'disabled':''}>Criar todos os testes de assimilação</button></p><p class="note">Diagnósticos: Matemática K2 a H, Português I2 a H, Inglês K a H. Assimilação: Matemática 4A a O, Português 4A a L, Inglês 7A a O. Todos com mínimo 3.</p></div>`;return}
+ if(!itens.length){$('lista').innerHTML=`<div class="empty"><h3>Nenhum item cadastrado ainda</h3><p><button class="btn pri" id="bCat" ${somenteLeitura?'disabled':''}>Criar o catálogo completo</button></p><p class="note">Testes diagnósticos (Mat K2 a H, Port I2 a H, Ing K a H), testes de assimilação (Mat 4A a O, Port 4A a L, Ing 7A a O), livrinhos de Português 7A e 6A e textbooks de Inglês 7A a O. Todos começam com 0 e mínimo 3.</p></div>`;return}
  if(!vis.length){$('lista').innerHTML=`<div class="empty"><h3>Nada encontrado</h3><p>Mude a busca ou os filtros.</p></div>`;return}
  const filtrando=!!q||sb;
  $('lista').innerHTML=CATS.map(c=>{
@@ -312,9 +320,7 @@ async function movimentar(id,tipo,q,obs){
 }
 
 $('lista').addEventListener('click',async e=>{
- const ct=e.target.matches('button[data-cat]')&&e.target.dataset.cat;if(ct){if(!api||!carregou)return;e.target.disabled=true;status('Criando os itens…');
-  const l=[];for(const m of ['mat','port','ing'])for(const c of estDe(ct,m))if(!itens.some(i=>i.cat===ct&&i.mat===m&&i.est===c&&!i.nome))l.push({cat:ct,mat:m,est:c,nome:'',qtd:0,min:3});
-  try{await api.criarVarios(l);status('')}catch(err){status('');falha(err);e.target.disabled=false}return}
+ if(e.target.id==='bCat'){completar(e.target);return}
  const a=e.target.closest('[data-a]');if(!a)return;const id=a.closest('[data-id]').dataset.id;const it=itens.find(i=>i.id===id);if(!it)return;
  if(a.dataset.a==='mais')movimentar(id,'entrada',1,'');
  else if(a.dataset.a==='menos'){if(it.qtd>0)movimentar(id,'saida',1,'')}
@@ -341,10 +347,12 @@ $('fItem').addEventListener('submit',async e=>{
 $('iDel').addEventListener('click',async()=>{const it=itens.find(i=>i.id===editId);if(!it)return;$('dItem').close();if(await aviso('Excluir item?',`"${nomeDe(it)}" sai da lista. O histórico continua.`,true)){try{await api.excluir(it.id)}catch(e){falha(e)}}});
 
 // gerar
-function gerOpts(){const l=estDe($('gCat').value,$('gMat').value);const o=l.map((s,i)=>`<option value="${i}">${s}</option>`).join('');$('gDe').innerHTML=o;$('gAte').innerHTML=o;$('gDe').value=0;$('gAte').value=l.length-1;gInfo()}
+function gerMats(){const c=$('gCat').value,ok=MATS.slice(0,3).filter(m=>estDe(c,m.id).length),cur=$('gMat').value;$('gMat').innerHTML=opts(ok);if(ok.some(m=>m.id===cur))$('gMat').value=cur}
+function gerOpts(){gerMats();const l=estDe($('gCat').value,$('gMat').value);const o=l.map((s,i)=>`<option value="${i}">${s}</option>`).join('');$('gDe').innerHTML=o;$('gAte').innerHTML=o;$('gDe').value=0;$('gAte').value=l.length-1;gInfo()}
 function gerLista(){const l=estDe($('gCat').value,$('gMat').value);let a=+$('gDe').value,b=+$('gAte').value;if(a>b)[a,b]=[b,a];return l.slice(a,b+1).filter(s=>!itens.some(i=>i.cat===$('gCat').value&&i.mat===$('gMat').value&&(i.est||'')===s&&!i.nome))}
 function gInfo(){const n=gerLista().length;$('gInfo').textContent=n?`Vai criar ${n} itens.`:'Todos esses estágios já estão cadastrados.'}
 $('gMat').addEventListener('change',gerOpts);$('gCat').addEventListener('change',gerOpts);['gDe','gAte'].forEach(i=>$(i).addEventListener('change',gInfo));
+$('bCompletar').addEventListener('click',()=>completar(null));
 $('bGerar').addEventListener('click',()=>{if(!carregou)return;if(fCat&&fCat!=='outro'&&fCat!=='livro')$('gCat').value=fCat;if($('fmat').value)$('gMat').value=$('fmat').value;gerOpts();$('dGer').showModal()});
 $('fGer').addEventListener('submit',async e=>{
  e.preventDefault();if(!api)return;const l=gerLista();$('dGer').close();if(!l.length)return;
