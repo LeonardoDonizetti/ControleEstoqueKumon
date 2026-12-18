@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Estoque de materiais</title>
+<meta name="claude:search" content="Controle de estoque de materiais didáticos: testes diagnósticos, testes de assimilação, textbooks e livrinhos de leitura, por matéria e estágio. A pessoa registra entradas e saídas, vê o que está abaixo do mínimo e gera uma lista de reposição para copiar. Visual limpo em branco com faixas coloridas por categoria, como um painel de almoxarifado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#14171c,#eef0f3);--mut:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e4e6ea,#262b33);--soft:light-dark(#f4f5f7,#171b22);
+--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+header{background:var(--ink);color:var(--bg);padding:20px 16px 0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800}
+.sub{margin:0 0 16px;opacity:.75}
+.kpis{display:flex;flex-wrap:wrap;gap:10px 28px;margin-bottom:16px}
+.kpi b{display:block;font-size:30px;line-height:1.1;font-weight:800}
+.kpi span{font-size:14px;opacity:.75}
+.kpi.alert b{color:var(--amber)}
+.line{height:10px;display:flex}
+.line i{flex:1}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:4px}
+nav button{background:none;border:0;padding:12px 16px;border-bottom:3px solid transparent;color:inherit;opacity:.7;font-weight:600;min-height:44px;white-space:nowrap}
+nav button[aria-selected=true]{opacity:1;border-color:var(--amber)}
+main{padding:20px 0 60px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center}
+.bar input,.bar select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.bar input[type=search]{flex:1 1 220px}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-weight:600}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.danger{color:var(--red)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:40px;padding:6px 14px;border-radius:999px;border:2px solid var(--c,var(--line));background:none;font-weight:600;font-size:15px}
+.chip[aria-pressed=true]{background:var(--c,var(--ink));color:#fff;border-color:var(--c,var(--ink))}
+.chip[data-c=livro][aria-pressed=true],.chip[data-c=textbook][aria-pressed=true]{color:#14171c}
+section.grp{margin-bottom:28px}
+.grp h2{display:flex;align-items:center;gap:10px;font-size:22px;margin:0 0 8px;font-weight:800}
+.grp h2 i{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 25%,transparent)}
+.grp h2 small{font-weight:400;color:var(--mut);font-size:15px}
+.rows{border-left:6px solid var(--c);padding-left:12px;display:grid;gap:6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--soft)}
+.row .nm{font-weight:600;cursor:pointer}
+.row .nm small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.row.low{background:color-mix(in srgb,var(--amber) 18%,var(--soft))}
+.row.zero{background:color-mix(in srgb,var(--red) 14%,var(--soft))}
+.ctl{display:flex;align-items:center;gap:4px}
+.ctl button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:22px;font-weight:800;line-height:1}
+.q{min-width:56px;text-align:center;font-size:24px;font-weight:800;background:none;border:0;padding:0 4px;height:44px;border-radius:8px}
+.tag{font-size:13px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.tag.low{background:var(--amber);color:#14171c}.tag.zero{background:var(--red);color:#fff}.tag.ok{color:var(--mut)}
+.empty{padding:40px 20px;text-align:center;border:2px dashed var(--line);border-radius:16px;color:var(--mut)}
+.empty h3{color:var(--ink);font-size:22px;margin:0 0 8px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.in{color:var(--green)}.out{color:var(--red)}.adj{color:var(--blue)}
+.note{font-size:14px;color:var(--mut)}
+#status{font-size:14px;padding:8px 12px;border-radius:10px;background:var(--soft);margin-bottom:12px}
+#status:empty{display:none}
+dialog{border:0;border-radius:16px;padding:0;width:min(520px,calc(100vw - 24px));background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,12,16,.55)}
+dialog form{padding:20px;display:grid;gap:12px}
+dialog h3{margin:0;font-size:22px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+label input,label select,label textarea{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;font-weight:400}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg button{min-height:44px;border-radius:10px;border:2px solid var(--line);background:none;font-weight:700}
+.seg button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.acts .sp{margin-right:auto}
+pre{background:var(--soft);padding:14px;border-radius:10px;white-space:pre-wrap;font:15px/1.5 Figtree,sans-serif}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:14px}.row{grid-template-columns:minmax(0,1fr) auto}.row .tag{grid-column:1;justify-self:start}.row .ctl{grid-row:1/3;grid-column:2}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<div class="wrap">
+<h1>Estoque de materiais</h1>
+<p class="sub">Testes diagnósticos, testes de assimilação, textbooks e livrinhos, por matéria e estágio.</p>
+<div class="kpis" id="kpis"></div>
+<nav role="tablist">
+<button role="tab" data-v="estoque" aria-selected="true">Estoque</button>
+<button role="tab" data-v="repor" aria-selected="false">Lista de reposição</button>
+<button role="tab" data-v="hist" aria-selected="false">Histórico</button>
+</nav>
+</div>
+<div class="line"><i style="background:var(--blue)"></i><i style="background:var(--red)"></i><i style="background:var(--amber)"></i><i style="background:var(--green)"></i></div>
+</header>
+<main class="wrap">
+<div id="status" role="status">Carregando estoque…</div>
+
+<div id="v-estoque">
+<div class="bar">
+<input type="search" id="busca" placeholder="Buscar (ex.: Mat D, assimilação K)" aria-label="Buscar">
+<select id="fmat" aria-label="Matéria"><option value="">Todas as matérias</option></select>
+<label style="display:flex;align-items:center;gap:6px;font-weight:600;font-size:15px"><input type="checkbox" id="sobaixo" style="width:20px;height:20px;min-height:0"> Só estoque baixo</label>
+<button class="btn" id="bGerar">Gerar por estágio</button>
+<button class="btn pri" id="bNovo">+ Novo item</button>
+</div>
+<div class="chips" id="fcat" style="margin-bottom:18px"></div>
+<div id="lista"></div>
+</div>
+
+<div id="v-repor" hidden>
+<p class="note">Itens com quantidade igual ou abaixo do mínimo. A sugestão de pedido completa até o dobro do mínimo.</p>
+<div class="bar"><button class="btn pri" id="bCopiar">Copiar lista</button><span class="note" id="copiado"></span></div>
+<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Tem</th><th>Mínimo</th><th>Pedir</th></tr></thead><tbody id="trepor"></tbody></table></div>
+</div>
+
+<div id="v-hist" hidden>
+<p class="note">Últimas 300 movimentações.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Quando</th><th>Item</th><th>Movimento</th><th>Saldo</th><th>Obs.</th></tr></thead><tbody id="thist"></tbody></table></div>
+</div>
+</main>
+
+<dialog id="dMov"><form method="dialog" id="fMov">
+<h3 id="movTit">Movimentar</h3>
+<p class="note" id="movSub" style="margin:0"></p>
+<div class="seg" id="movTipo"><button type="button" data-t="saida" aria-pressed="true">Saída</button><button type="button" data-t="entrada" aria-pressed="false">Entrada</button><button type="button" data-t="ajuste" aria-pressed="false">Contagem</button></div>
+<label><span id="movQLbl">Quantidade</span><input type="number" id="movQ" min="0" step="1" inputmode="numeric" required></label>
+<label>Observação (opcional)<input id="movObs" placeholder="Ex.: aluno Pedro, pedido nº 123"></label>
+<div class="acts"><button type="button" class="btn" data-close>Cancelar</button><button class="btn pri" id="movOk">Registrar</button></div>
+</form></dialog>
+
+<dialog id="dItem"><form method="dialog" id="fItem">
+<h3 id="itemTit">Novo item</h3>
+<div class="two">
+<label>Categoria<select id="iCat"></select></label>
+<label>Matéria<select id="iMat"></select></label>
+</div>
+<div class="two">
+<label>Estágio<input id="iEst" list="ests" placeholder="Ex.: D, AII"><datalist id="ests"></datalist></label>
+<label>Nome (opcional)<input id="iNome" placeholder="Ex.: O Pequeno Príncipe"></label>
+</div>
+<div class="two">
+<label>Quantidade atual<input type="number" id="iQtd" min="0" step="1" inputmode="numeric" value="0"></label>
+<label>Estoque mínimo<input type="number" id="iMin" min="0" step="1" inputmode="numeric" value="3"></label>
+</div>
+<div class="acts"><button type="button" class="btn danger sp" id="iDel" hidden>Excluir item</button><button type="button" class="btn" data-close>Cancelar</button><button class="btn pri">Salvar</button></div>
+</form></dialog>
+
+<dialog id="dGer"><form method="dialog" id="fGer">
+<h3>Gerar itens por estágio</h3>
+<p class="note" style="margin:0">Cria um item para cada estágio da matéria (os que já existem são pulados). Depois é só ajustar as quantidades.</p>
+<div class="two">
+<label>Categoria<select id="gCat"></select></label>
+<label>Matéria<select id="gMat"></select></label>
+</div>
+<div class="two">
+<label>Do estágio<select id="gDe"></select></label>
+<label>Até o estágio<select id="gAte"></select></label>
+</div>
+<label>Estoque mínimo de cada<input type="number" id="gMin" min="0" step="1" value="3"></label>
+<p class="note" id="gInfo" style="margin:0"></p>
+<div class="acts"><button type="button" class="btn" data-close>Cancelar</button><button class="btn pri">Gerar</button></div>
+</form></dialog>
+
+<dialog id="dMsg"><form method="dialog"><h3 id="msgTit"></h3><p id="msgTxt" style="margin:0"></p><div class="acts"><button class="btn" value="no" id="msgNo">Cancelar</button><button class="btn pri" value="yes" id="msgYes">OK</button></div></form></dialog>
+
+<script>
+{
+const CATS=[
+ {id:'diag',nome:'Testes diagnósticos',um:'Teste diagnóstico',c:'var(--blue)'},
+ {id:'assim',nome:'Testes de assimilação',um:'Teste de assimilação',c:'var(--red)'},
+ {id:'textbook',nome:'Textbooks',um:'Textbook',c:'var(--amber)'},
+ {id:'livro',nome:'Livrinhos de português',um:'Livrinho',c:'var(--green)'},
+ {id:'outro',nome:'Outros materiais',um:'Material',c:'#7a8494'}];
+const MATS=[{id:'mat',nome:'Matemática',s:'Mat'},{id:'port',nome:'Português',s:'Port'},{id:'ing',nome:'Inglês',s:'Ing'},{id:'',nome:'Sem matéria',s:''}];
+const EST={
+ mat:['6A','5A','4A','3A','2A','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O'],
+ port:['7A','6A','5A','4A','3A','2A','AI','AII','BI','BII','CI','CII','DI','DII','EI','EII','FI','FII','GI','GII','HI','HII','II','III','J','K','L'],
+ ing:['7A','6A','5A','4A','3A','2A','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O']};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cat=id=>CATS.find(c=>c.id===id)||CATS[4];
+const mat=id=>MATS.find(m=>m.id===id)||MATS[3];
+const nomeDe=it=>it.nome?it.nome:[cat(it.cat).um,mat(it.mat).s,it.est].filter(Boolean).join(' ');
+const detalhe=it=>it.nome?[mat(it.mat).s,it.est].filter(Boolean).join(' · '):'';
+const ordEst=it=>{const l=EST[it.mat]||[];const i=l.indexOf((it.est||'').toUpperCase());return i<0?999:i};
+const num=v=>Math.max(0,Math.floor(Number(v)||0));
+const estado=it=>it.qtd<=0?'zero':it.qtd<=it.min?'low':'ok';
+
+let db=null,itens=[],movs=[],carregou=false,somenteLeitura=false;
+let fCat='',view='estoque';
+const status=t=>$('status').textContent=t||'';
+
+// filtros
+$('fcat').innerHTML=[{id:'',nome:'Tudo'},...CATS].map(c=>`<button class="chip" data-c="${c.id}" style="${c.c?'--c:'+c.c:''}" aria-pressed="${c.id===''}">${esc(c.nome)}</button>`).join('');
+$('fmat').innerHTML+=MATS.slice(0,3).map(m=>`<option value="${m.id}">${m.nome}</option>`).join('');
+const opts=(arr,f)=>arr.map(x=>`<option value="${x.id}">${esc(f?f(x):x.nome)}</option>`).join('');
+$('iCat').innerHTML=opts(CATS);$('iMat').innerHTML=opts(MATS);
+$('gCat').innerHTML=opts(CATS.slice(0,4));$('gMat').innerHTML=opts(MATS.slice(0,3));
+
+function kpis(){
+ const low=itens.filter(i=>estado(i)!=='ok').length,zero=itens.filter(i=>i.qtd<=0).length;
+ const tot=itens.reduce((s,i)=>s+i.qtd,0);
+ $('kpis').innerHTML=`<div class="kpi"><b>${tot}</b><span>unidades em estoque</span></div><div class="kpi"><b>${itens.length}</b><span>itens cadastrados</span></div><div class="kpi ${low?'alert':''}"><b>${low}</b><span>abaixo do mínimo</span></div><div class="kpi ${zero?'alert':''}"><b>${zero}</b><span>zerados</span></div>`;
+}
+
+function render(){
+ kpis();
+ const q=$('busca').value.trim().toLowerCase(),fm=$('fmat').value,sb=$('sobaixo').checked;
+ const vis=itens.filter(it=>(!fCat||it.cat===fCat)&&(!fm||it.mat===fm)&&(!sb||estado(it)!=='ok')&&(!q||(nomeDe(it)+' '+cat(it.cat).nome+' '+mat(it.mat).nome+' '+(it.est||'')).toLowerCase().includes(q)));
+ if(!carregou){$('lista').innerHTML='';return}
+ if(!itens.length){$('lista').innerHTML=`<div class="empty"><h3>Nenhum item cadastrado ainda</h3><p>Use <b>Gerar por estágio</b> para criar de uma vez os testes de assimilação de Matemática A a O, por exemplo, ou <b>+ Novo item</b> para cadastrar um por um.</p></div>`;return}
+ if(!vis.length){$('lista').innerHTML=`<div class="empty"><h3>Nada encontrado</h3><p>Mude a busca ou os filtros.</p></div>`;return}
+ $('lista').innerHTML=CATS.map(c=>{
+  const its=vis.filter(i=>cat(i.cat).id===c.id).sort((a,b)=>MATS.findIndex(m=>m.id===a.mat)-MATS.findIndex(m=>m.id===b.mat)||ordEst(a)-ordEst(b)||nomeDe(a).localeCompare(nomeDe(b),'pt'));
+  if(!its.length)return'';
+  const soma=its.reduce((s,i)=>s+i.qtd,0);
+  return `<section class="grp" style="--c:${c.c}"><h2><i></i>${esc(c.nome)} <small>${its.length} itens · ${soma} un.</small></h2><div class="rows">${its.map(it=>{const e=estado(it);return `<div class="row ${e==='ok'?'':e}" data-id="${esc(it.id)}">
+<div class="nm" data-a="edit" role="button" tabindex="0" title="Editar item">${esc(it.nome||[mat(it.mat).nome,it.est].filter(Boolean).join(' · '))}<small>${esc(detalhe(it))}${detalhe(it)?' · ':''}mínimo ${it.min}</small></div>
+<span class="tag ${e}">${e==='zero'?'Zerado':e==='low'?'Repor':'OK'}</span>
+<div class="ctl"><button data-a="menos" aria-label="Tirar 1 de ${esc(nomeDe(it))}" ${somenteLeitura?'disabled':''}>−</button><button class="q" data-a="mov" aria-label="Registrar movimento de ${esc(nomeDe(it))}">${it.qtd}</button><button data-a="mais" aria-label="Pôr 1 em ${esc(nomeDe(it))}" ${somenteLeitura?'disabled':''}>+</button></div></div>`}).join('')}</div></section>`}).join('');
+}
+
+function renderRepor(){
+ const l=itens.filter(i=>estado(i)!=='ok').sort((a,b)=>CATS.indexOf(cat(a.cat))-CATS.indexOf(cat(b.cat))||MATS.findIndex(m=>m.id===a.mat)-MATS.findIndex(m=>m.id===b.mat)||ordEst(a)-ordEst(b));
+ $('trepor').innerHTML=l.length?l.map(i=>`<tr><td>${esc(nomeDe(i))}</td><td class="n ${i.qtd<=0?'out':''}">${i.qtd}</td><td class="n">${i.min}</td><td class="n">${pedir(i)}</td></tr>`).join(''):`<tr><td colspan="4" class="note">Tudo acima do mínimo. Nada para repor.</td></tr>`;
+ return l;
+}
+const pedir=i=>Math.max(1,i.min*2-i.qtd);
+
+function renderHist(){
+ const fmt=new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+ $('thist').innerHTML=movs.length?movs.map(m=>{const cls=m.tipo==='entrada'?'in':m.tipo==='saida'?'out':'adj';const txt=m.tipo==='entrada'?'+'+m.q:m.tipo==='saida'?'−'+m.q:'contagem: '+m.depois;return `<tr><td>${esc(fmt.format(new Date(m.t)))}</td><td>${esc(m.nomeItem)}</td><td class="${cls}"><b>${esc(txt)}</b></td><td class="n">${esc(m.antes)} → ${esc(m.depois)}</td><td>${esc(m.obs||'')}</td></tr>`}).join(''):`<tr><td colspan="5" class="note">Nenhuma movimentação ainda.</td></tr>`;
+}
+
+function setView(v){view=v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));['estoque','repor','hist'].forEach(x=>$('v-'+x).hidden=x!==v);if(v==='repor')renderRepor();if(v==='hist')renderHist()}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
+
+$('fcat').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;fCat=b.dataset.c;document.querySelectorAll('#fcat .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));render()});
+['busca','fmat','sobaixo'].forEach(i=>$(i).addEventListener('input',render));
+
+// diálogos
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
+function aviso(tit,txt,confirmar){return new Promise(r=>{$('msgTit').textContent=tit;$('msgTxt').textContent=txt;$('msgNo').hidden=!confirmar;const d=$('dMsg');d.returnValue='';d.onclose=()=>r(d.returnValue==='yes');d.showModal()})}
+const falha=e=>{const c=e?.code;if(c==='invalid_argument'&&!somenteLeitura){somenteLeitura=true;render();aviso('Sem permissão para alterar','Você pode ver o estoque, mas não alterar. Peça ao dono da página acesso de Colaborador.')}else if(c==='quota_exceeded'){aviso('Banco cheio','O limite de registros foi atingido. Apague movimentações ou itens antigos.')}else aviso('Não foi possível salvar','Verifique a conexão e tente de novo.')};
+
+// movimentação
+let movItem=null,movTipo='saida';
+function setTipo(t){movTipo=t;document.querySelectorAll('#movTipo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));$('movQLbl').textContent=t==='ajuste'?'Quantidade contada na prateleira':'Quantidade';$('movOk').textContent=t==='saida'?'Registrar saída':t==='entrada'?'Registrar entrada':'Salvar contagem';$('movQ').value=t==='ajuste'?(movItem?.qtd??0):1}
+$('movTipo').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTipo(b.dataset.t)});
+function abrirMov(it){movItem=it;$('movTit').textContent=nomeDe(it);$('movSub').textContent=`Em estoque: ${it.qtd} · mínimo ${it.min}`;$('movObs').value='';$('movQ').value=1;setTipo('saida');$('dMov').showModal();$('movQ').select()}
+$('fMov').addEventListener('submit',async e=>{e.preventDefault();const q=num($('movQ').value);if(movTipo!=='ajuste'&&q<1)return;$('dMov').close();await movimentar(movItem.id,movTipo,q,$('movObs').value.trim())});
+
+const salvando=new Set();
+async function movimentar(id,tipo,q,obs){
+ const it=itens.find(i=>i.id===id);if(!it||!db)return;
+ if(salvando.has(id))return;
+ const antes=it.qtd;let depois=tipo==='entrada'?antes+q:tipo==='saida'?antes-q:q;
+ if(depois<0){const ok=await aviso('Estoque ficaria negativo',`Tem ${antes} em estoque. Registrar saída de ${q} mesmo assim? O saldo fica em 0.`,true);if(!ok)return;depois=0}
+ if(depois===antes&&tipo==='ajuste')return;
+ salvando.add(id);it.qtd=depois;render();if(view==='repor')renderRepor();
+ try{
+  await db.doc('itens/'+id).update({qtd:depois,at:new Date().toISOString()});
+  await db.collection('movs').add({item:id,nomeItem:nomeDe(it),tipo,q:tipo==='ajuste'?Math.abs(depois-antes):q,antes,depois,obs:obs||'',t:new Date().toISOString()});
+ }catch(e){it.qtd=antes;render();falha(e)}finally{salvando.delete(id)}
+}
+
+$('lista').addEventListener('click',e=>{
+ const a=e.target.closest('[data-a]');if(!a)return;const id=a.closest('.row').dataset.id;const it=itens.find(i=>i.id===id);if(!it)return;
+ if(a.dataset.a==='mais')movimentar(id,'entrada',1,'');
+ else if(a.dataset.a==='menos'){if(it.qtd>0)movimentar(id,'saida',1,'')}
+ else if(a.dataset.a==='mov'){if(!somenteLeitura)abrirMov(it)}
+ else if(a.dataset.a==='edit')abrirItem(it);
+});
+$('lista').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset.a==='edit'){e.preventDefault();e.target.click()}});
+
+// item
+let editId=null;
+function estList(){$('ests').innerHTML=(EST[$('iMat').value]||[]).map(s=>`<option value="${s}">`).join('')}
+$('iMat').addEventListener('change',estList);
+function abrirItem(it){editId=it?.id||null;$('itemTit').textContent=it?'Editar item':'Novo item';$('iCat').value=it?.cat||fCat||'assim';$('iMat').value=it?.mat??($('fmat').value||'mat');$('iEst').value=it?.est||'';$('iNome').value=it?.nome||'';$('iQtd').value=it?.qtd??0;$('iMin').value=it?.min??3;$('iQtd').disabled=!!it;$('iDel').hidden=!it;estList();$('dItem').showModal()}
+$('bNovo').addEventListener('click',()=>{if(!carregou)return;abrirItem(null)});
+$('fItem').addEventListener('submit',async e=>{
+ e.preventDefault();if(!db)return;
+ const d={cat:$('iCat').value,mat:$('iMat').value,est:$('iEst').value.trim().toUpperCase(),nome:$('iNome').value.trim(),min:num($('iMin').value),at:new Date().toISOString()};
+ if(!d.est&&!d.nome){$('iNome').focus();$('iNome').placeholder='Informe estágio ou nome';return}
+ $('dItem').close();
+ try{
+  if(editId)await db.doc('itens/'+editId).update(d);
+  else{const q=num($('iQtd').value);const ref=await db.collection('itens').add({...d,qtd:q});if(q>0)await db.collection('movs').add({item:ref.id,nomeItem:nomeDe(d),tipo:'ajuste',q,antes:0,depois:q,obs:'Cadastro',t:new Date().toISOString()})}
+ }catch(err){falha(err)}
+});
+$('iDel').addEventListener('click',async()=>{const it=itens.find(i=>i.id===editId);if(!it)return;$('dItem').close();if(await aviso('Excluir item?',`"${nomeDe(it)}" sai da lista. O histórico continua.`,true)){try{await db.doc('itens/'+it.id).delete()}catch(e){falha(e)}}});
+
+// gerar
+function gerOpts(){const l=EST[$('gMat').value];const o=l.map((s,i)=>`<option value="${i}">${s}</option>`).join('');$('gDe').innerHTML=o;$('gAte').innerHTML=o;$('gDe').value=0;$('gAte').value=l.length-1;gInfo()}
+function gerLista(){const l=EST[$('gMat').value];let a=+$('gDe').value,b=+$('gAte').value;if(a>b)[a,b]=[b,a];return l.slice(a,b+1).filter(s=>!itens.some(i=>i.cat===$('gCat').value&&i.mat===$('gMat').value&&(i.est||'')===s&&!i.nome))}
+function gInfo(){const n=gerLista().length;$('gInfo').textContent=n?`Vai criar ${n} itens.`:'Todos esses estágios já estão cadastrados.'}
+$('gMat').addEventListener('change',gerOpts);['gCat','gDe','gAte'].forEach(i=>$(i).addEventListener('change',gInfo));
+$('bGerar').addEventListener('click',()=>{if(!carregou)return;if(fCat&&fCat!=='outro'&&fCat!=='livro')$('gCat').value=fCat;if($('fmat').value)$('gMat').value=$('fmat').value;gerOpts();$('dGer').showModal()});
+$('fGer').addEventListener('submit',async e=>{
+ e.preventDefault();if(!db)return;const l=gerLista();$('dGer').close();if(!l.length)return;
+ const base={cat:$('gCat').value,mat:$('gMat').value,nome:'',qtd:0,min:num($('gMin').value)};
+ status(`Criando ${l.length} itens…`);
+ try{for(const s of l)await db.collection('itens').add({...base,est:s,at:new Date().toISOString()});status('')}catch(err){status('');falha(err)}
+});
+
+// copiar
+$('bCopiar').addEventListener('click',async()=>{const l=renderRepor();const hoje=new Date().toLocaleDateString('pt-BR');const txt=`Reposição de materiais (${hoje})\n`+(l.length?l.map(i=>`- ${nomeDe(i)}: pedir ${pedir(i)} (tem ${i.qtd})`).join('\n'):'Nada para repor.');try{await navigator.clipboard.writeText(txt);$('copiado').textContent='Copiado.'}catch{$('copiado').textContent='Não deu para copiar automaticamente. Selecione a tabela e copie.'}setTimeout(()=>$('copiado').textContent='',4000)});
+
+addEventListener('claude:export',e=>e.detail.setRows('#lista',itens.map(i=>({Item:nomeDe(i),Categoria:cat(i.cat).nome,'Matéria':mat(i.mat).nome,'Estágio':i.est||'',Quantidade:i.qtd,'Mínimo':i.min}))));
+
+// dados
+render();kpis();
+(async()=>{
+ const timer=setTimeout(()=>{if(!carregou)status('Não foi possível carregar o estoque ainda. Verifique a conexão; a página tenta de novo sozinha.')},10000);
+ db=await window.claude?.use?.('db').catch(()=>null);
+ if(!db){clearTimeout(timer);status('O estoque só funciona com login no Claude. Entre na sua conta e abra a página de novo.');return}
+ db.collection('itens').onSnapshot(s=>{
+  itens=s.docs.map(d=>{const x=d.data();return{id:d.id,cat:String(x.cat||'outro'),mat:String(x.mat||''),est:String(x.est||''),nome:String(x.nome||''),qtd:num(x.qtd),min:num(x.min)}});
+  if(!s.metadata.fromCache){carregou=true;clearTimeout(timer);status('')}else if(s.size){carregou=true}
+  render();if(view==='repor')renderRepor();
+ },e=>{clearTimeout(timer);status('Conexão com o estoque perdida. Recarregue a página.')});
+ db.collection('movs').orderBy('t','desc').limit(300).onSnapshot(s=>{movs=s.docs.map(d=>d.data());if(view==='hist')renderHist()},()=>{});
+})();
+}
+</script>
+</body>
+</html>
