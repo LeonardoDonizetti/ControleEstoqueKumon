@@ -254,20 +254,29 @@ const TD={
 // Faixas de estágio em que cada material existe (matéria ausente = não existe)
 const FAIXA={
  assim:{mat:['4A','O'],port:['4A','L'],ing:['7A','O']},
- livro:{port:['7A','6A']},
  textbook:{ing:['7A','O']}};
 const faixa=(c,m)=>{const l=EST[m]||[],f=FAIXA[c][m];return f?l.slice(l.indexOf(f[0]),l.indexOf(f[1])+1):[]};
-const estDe=(c,m)=>c==='diag'?(TD[m]||[]).map(x=>x[0]):FAIXA[c]?faixa(c,m):(EST[m]||[]);
+// Livrinhos de Português: cada estágio tem 4 livros de 50 histórias
+const LIVROS=['7A','6A'].flatMap(s=>[1,2,3,4].map(n=>s+'-'+n));
+const livroInfo=e=>{const m=/^(\w+)-(\d)$/.exec(e||'');return m?{s:m[1],n:+m[2],f:`${(m[2]-1)*50+1}~${m[2]*50}`}:null};
+const ehLivro=it=>it.cat==='livro'&&!it.nome&&livroInfo(it.est);
+const estDe=(c,m)=>c==='livro'?(m==='port'?LIVROS:[]):c==='diag'?(TD[m]||[]).map(x=>x[0]):FAIXA[c]?faixa(c,m):(EST[m]||[]);
 const CATALOGO=['diag','assim','textbook','livro'];
 function faltantes(){const l=[];for(const c of CATALOGO)for(const m of ['mat','port','ing'])for(const e of estDe(c,m))if(!itens.some(i=>i.cat===c&&i.mat===m&&i.est===e&&!i.nome))l.push({cat:c,mat:m,est:e,nome:'',qtd:0,min:3});return l}
-async function completar(btn){if(!api||!carregou)return;const l=faltantes();if(!l.length){aviso('Catálogo completo','Todos os itens do catálogo já estão cadastrados.');return}
+async function completar(btn){if(!api||!carregou)return;const l=faltantes();
+ // livrinhos antigos (um item por estágio) viraram 4 livros por estágio: remove os vazios
+ const velhos=itens.filter(i=>i.cat==='livro'&&!i.nome&&(i.est==='7A'||i.est==='6A')&&i.qtd===0);
+ if(velhos.length)try{for(const v of velhos)await api.excluir(v.id)}catch(err){falha(err);return}
+ if(!l.length){if(velhos.length)return;aviso('Catálogo completo','Todos os itens do catálogo já estão cadastrados.');return}
  if(btn)btn.disabled=true;status(`Criando ${l.length} itens…`);try{await api.criarVarios(l);status('')}catch(err){status('');falha(err);if(btn)btn.disabled=false}}
 const serieTD=it=>it.cat==='diag'?((TD[it.mat]||[]).find(x=>x[0]===it.est)||[])[1]||'':'';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cat=id=>CATS.find(c=>c.id===id)||CATS[4];
 const mat=id=>MATS.find(m=>m.id===id)||MATS[3];
-const nomeDe=it=>it.nome?it.nome:[cat(it.cat).um,mat(it.mat).s,it.est].filter(Boolean).join(' ');
+const nomeDe=it=>it.nome?it.nome:ehLivro(it)?`Livrinho ${livroInfo(it.est).s} Livro ${livroInfo(it.est).n}`:[cat(it.cat).um,mat(it.mat).s,it.est].filter(Boolean).join(' ');
+const curto=it=>it.nome||(ehLivro(it)?`${livroInfo(it.est).s} Livro ${livroInfo(it.est).n}`:[mat(it.mat).nome,it.est].filter(Boolean).join(' '));
+const gk=it=>it.cat+':'+(ehLivro(it)?livroInfo(it.est).s:(it.mat||'x'));
 const detalhe=it=>it.nome?[mat(it.mat).s,it.est].filter(Boolean).join(' · '):serieTD(it)?'Indicado: '+serieTD(it):'';
 const ordEst=it=>{const l=estDe(it.cat,it.mat);const i=l.indexOf((it.est||'').toUpperCase());return i<0?999:i};
 const num=v=>Math.max(0,Math.floor(Number(v)||0));
@@ -291,7 +300,7 @@ function kpis(){
 }
 
 let abertos=new Set();try{abertos=new Set(JSON.parse(localStorage.getItem('estoque.abertos')||'[]'))}catch{}
-function tile(it){const e=estado(it);const rot=it.nome||it.est||nomeDe(it);const sub=it.nome?[it.est].filter(Boolean).join(''):serieTD(it);const n=esc(nomeDe(it));const dis=somenteLeitura?'disabled':'';
+function tile(it){const e=estado(it);const L=ehLivro(it);const rot=it.nome||(L?'Livro '+L.n:it.est)||nomeDe(it);const sub=it.nome?[it.est].filter(Boolean).join(''):L?L.f:serieTD(it);const n=esc(nomeDe(it));const dis=somenteLeitura?'disabled':'';
  return `<div class="tile ${e==='ok'?'':e}" data-id="${esc(it.id)}"><button class="tn" data-a="edit" title="Editar ${n}">${esc(rot)}${sub?`<small>${esc(sub)}</small>`:''}</button><button class="q" data-a="mov" aria-label="${n}: ${it.qtd} em estoque. Registrar movimento">${it.qtd}</button><div class="pm"><button data-a="menos" aria-label="Tirar 1 de ${n}" ${dis}>−</button><button class="ed" data-a="num" aria-label="Digitar a quantidade de ${n}" title="Digitar a quantidade" ${dis}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button><button data-a="mais" aria-label="Pôr 1 em ${n}" ${dis}>+</button></div></div>`}
 let ultimaChave='';
 function render(){
@@ -299,7 +308,7 @@ function render(){
  const q=$('busca').value.trim().toLowerCase(),fm=$('fmat').value,sb=$('sobaixo').getAttribute('aria-pressed')==='true';
  const vis=itens.filter(it=>(!fCat||it.cat===fCat)&&(!fm||it.mat===fm)&&(!sb||estado(it)!=='ok')&&(!q||(nomeDe(it)+' '+cat(it.cat).nome+' '+mat(it.mat).nome+' '+(it.est||'')).toLowerCase().includes(q)));
  if(!carregou){$('lista').innerHTML='';ultimaChave='';return}
- if(!itens.length){$('lista').innerHTML=`<div class="empty"><h3>Nenhum item cadastrado ainda</h3><p><button class="btn pri" id="bCat" ${somenteLeitura?'disabled':''}>Criar o catálogo completo</button></p><p class="note">Testes diagnósticos (Mat K2 a H, Port I2 a H, Ing K a H), testes de assimilação (Mat 4A a O, Port 4A a L, Ing 7A a O), livrinhos de Português 7A e 6A e textbooks de Inglês 7A a O. Todos começam com 0 e mínimo 3.</p></div>`;return}
+ if(!itens.length){$('lista').innerHTML=`<div class="empty"><h3>Nenhum item cadastrado ainda</h3><p><button class="btn pri" id="bCat" ${somenteLeitura?'disabled':''}>Criar o catálogo completo</button></p><p class="note">Testes diagnósticos (Mat K2 a H, Port I2 a H, Ing K a H), testes de assimilação (Mat 4A a O, Port 4A a L, Ing 7A a O), livrinhos de Português 7A e 6A (Livro 1 a 4 de cada) e textbooks de Inglês 7A a O. Todos começam com 0 e mínimo 3.</p></div>`;return}
  if(!vis.length){$('lista').innerHTML=`<div class="empty"><h3>Nada encontrado</h3><p>Mude a busca ou os filtros.</p></div>`;return}
  const filtrando=!!q||sb;
  const chave=[q,sb,somenteLeitura,...abertos].join('|')+vis.map(i=>[i.id,i.cat,i.mat,i.est,i.nome,i.min].join(',')).join(';');
@@ -310,8 +319,10 @@ function render(){
   if(!its.length)return'';
   const todos=itens.filter(i=>cat(i.cat).id===c.id),falta=todos.filter(i=>estado(i)!=='ok').length;
   const aberto=filtrando||abertos.has(c.id);
-  const grupos=MATS.map(m=>[m,its.filter(i=>mat(i.mat).id===m.id)]).filter(g=>g[1].length);
-  return `<details class="cat" data-cat="${c.id}" data-k="${c.id}" style="--c:${c.c}" ${aberto?'open':''}><summary><b>${esc(c.nome)}</b><span class="note">${todos.length} itens</span>${falta?`<span class="tag low">${falta} pra repor</span>`:'<span class="tag ok">tudo ok</span>'}</summary><div class="body">${grupos.map(([m,l])=>{const k=c.id+':'+(m.id||'x'),fm=l.filter(i=>estado(i)!=='ok').length;return `<details class="sub" data-k="${k}" ${filtrando||abertos.has(k)||grupos.length===1?'open':''}><summary><i class="dot" style="--d:${({mat:'var(--blue)',port:'var(--amber)',ing:'var(--red)'})[m.id]||'var(--mut)'}"></i><span>${esc(m.id?m.nome:'Outros')}</span><span class="note">${l.length}</span>${fm?`<span class="tag low">${fm} pra repor</span>`:''}</summary><div class="tiles">${l.map(tile).join('')}</div></details>`}).join('')}</div></details>`}).join('');
+  const DOT={mat:'var(--blue)',port:'var(--amber)',ing:'var(--red)'};
+  const gs=[];for(const i of its){const k=gk(i);let g=gs.find(x=>x.k===k);if(!g){const L=ehLivro(i);g={k,nome:(i.mat?mat(i.mat).nome:'Outros')+(L?' '+L.s:''),cor:DOT[i.mat]||'var(--mut)',l:[]};gs.push(g)}g.l.push(i)}
+  gs.sort((a,b)=>MATS.findIndex(m=>m.nome===a.nome.split(' ')[0])-MATS.findIndex(m=>m.nome===b.nome.split(' ')[0])||ordEst(a.l[0])-ordEst(b.l[0]));
+  return `<details class="cat" data-cat="${c.id}" data-k="${c.id}" style="--c:${c.c}" ${aberto?'open':''}><summary><b>${esc(c.nome)}</b><span class="note">${todos.length} itens</span>${falta?`<span class="tag low">${falta} pra repor</span>`:'<span class="tag ok">tudo ok</span>'}</summary><div class="body">${gs.map(({k,nome,cor,l})=>{const fm=l.filter(i=>estado(i)!=='ok').length;return `<details class="sub" data-k="${k}" ${filtrando||abertos.has(k)||gs.length===1?'open':''}><summary><i class="dot" style="--d:${cor}"></i><span>${esc(nome)}</span><span class="note">${l.length}</span>${fm?`<span class="tag low">${fm} pra repor</span>`:''}</summary><div class="tiles">${l.map(tile).join('')}</div></details>`}).join('')}</div></details>`}).join('');
 }
 
 const pedirEdit=new Map();
@@ -321,7 +332,7 @@ function renderRepor(){
  const l=listaRepor();
  if($('trepor').contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return l;
  $('trepor').innerHTML=l.length?CATS.map(c=>{const its=l.filter(i=>cat(i.cat).id===c.id);if(!its.length)return'';
-  return `<div class="rh" style="--c:${c.c}"><i></i>${esc(c.nome)} <span class="note">${its.length}</span></div>`+its.map(i=>`<div class="rp" data-id="${esc(i.id)}"><div><b>${esc(i.nome||[mat(i.mat).nome,i.est].filter(Boolean).join(' '))}</b><small>Tem ${i.qtd} · mínimo ${i.min}</small></div><label><span>Pedir</span> <input type="number" min="0" step="1" inputmode="numeric" value="${qPedir(i)}" data-r="q" aria-label="Quantidade a pedir de ${esc(nomeDe(i))}"></label><button class="btn" data-r="ok" ${somenteLeitura?'disabled':''}>Chegou</button></div>`).join('')}).join('')
+  return `<div class="rh" style="--c:${c.c}"><i></i>${esc(c.nome)} <span class="note">${its.length}</span></div>`+its.map(i=>`<div class="rp" data-id="${esc(i.id)}"><div><b>${esc(curto(i))}</b><small>Tem ${i.qtd} · mínimo ${i.min}</small></div><label><span>Pedir</span> <input type="number" min="0" step="1" inputmode="numeric" value="${qPedir(i)}" data-r="q" aria-label="Quantidade a pedir de ${esc(nomeDe(i))}"></label><button class="btn" data-r="ok" ${somenteLeitura?'disabled':''}>Chegou</button></div>`).join('')}).join('')
   :`<div class="empty"><h3>Nada pra repor</h3><p>Tudo está acima do mínimo.</p></div>`;
  return l;
 }
@@ -379,8 +390,8 @@ function patch(it){
  if(el){const e=estado(it);el.className='tile '+(e==='ok'?'':e);el.querySelector('.q').textContent=it.qtd}
  const d=document.querySelector(`details.cat[data-cat="${it.cat}"]`);
  if(d){const f=itens.filter(i=>i.cat===it.cat&&estado(i)!=='ok').length,t=d.querySelector('summary .tag');t.className='tag '+(f?'low':'ok');t.textContent=f?f+' pra repor':'tudo ok'}
- const sd=document.querySelector(`details.sub[data-k="${it.cat}:${it.mat||'x'}"] > summary`);
- if(sd){const f=itens.filter(i=>i.cat===it.cat&&i.mat===it.mat&&estado(i)!=='ok').length;let t=sd.querySelector('.tag');if(!f){t?.remove()}else{if(!t){t=document.createElement('span');t.className='tag low';sd.append(t)}t.textContent=f+' pra repor'}}
+ const sd=document.querySelector(`details.sub[data-k="${gk(it)}"] > summary`);
+ if(sd){const f=itens.filter(i=>gk(i)===gk(it)&&estado(i)!=='ok').length;let t=sd.querySelector('.tag');if(!f){t?.remove()}else{if(!t){t=document.createElement('span');t.className='tag low';sd.append(t)}t.textContent=f+' pra repor'}}
  kpis();
 }
 function clique(it,d){
