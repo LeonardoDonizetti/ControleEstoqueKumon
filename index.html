@@ -190,13 +190,20 @@ const EST={
  mat:['6A','5A','4A','3A','2A','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O'],
  port:['7A','6A','5A','4A','3A','2A','AI','AII','BI','BII','CI','CII','DI','DII','EI','EII','FI','FII','GI','GII','HI','HII','II','III','J','K','L'],
  ing:['7A','6A','5A','4A','3A','2A','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O']};
+// Testes diagnósticos (guia TD da unidade): código e série indicada
+const TD={
+ mat:[['K2','até 4 anos'],['K1','5 anos'],['P1','1º EF'],['P2','2º EF'],['P3','3º EF'],['P4','4º EF'],['P5','5º EF'],['P6','6º EF'],['M1','7º EF'],['M2','8º EF'],['M3','9º EF'],['H','Ensino Médio']],
+ port:[['I2','até 4 anos'],['I1','5 anos'],['P1','1º EF'],['P2','2º EF'],['P3','3º EF'],['P4','4º EF'],['P5','5º EF'],['P6','6º EF'],['M1','7º EF'],['M2','8º EF'],['M3','9º EF'],['H','Ensino Médio']],
+ ing:[['K','até 5 anos'],['P2','1º ao 3º EF'],['P1','4º ao 6º EF'],['M','7º ao 9º EF'],['H','Ensino Médio']]};
+const estDe=(c,m)=>c==='diag'?(TD[m]||[]).map(x=>x[0]):(EST[m]||[]);
+const serieTD=it=>it.cat==='diag'?((TD[it.mat]||[]).find(x=>x[0]===it.est)||[])[1]||'':'';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cat=id=>CATS.find(c=>c.id===id)||CATS[4];
 const mat=id=>MATS.find(m=>m.id===id)||MATS[3];
 const nomeDe=it=>it.nome?it.nome:[cat(it.cat).um,mat(it.mat).s,it.est].filter(Boolean).join(' ');
-const detalhe=it=>it.nome?[mat(it.mat).s,it.est].filter(Boolean).join(' · '):'';
-const ordEst=it=>{const l=EST[it.mat]||[];const i=l.indexOf((it.est||'').toUpperCase());return i<0?999:i};
+const detalhe=it=>it.nome?[mat(it.mat).s,it.est].filter(Boolean).join(' · '):serieTD(it)?'Indicado: '+serieTD(it):'';
+const ordEst=it=>{const l=estDe(it.cat,it.mat);const i=l.indexOf((it.est||'').toUpperCase());return i<0?999:i};
 const num=v=>Math.max(0,Math.floor(Number(v)||0));
 const estado=it=>it.qtd<=0?'zero':it.qtd<=it.min?'low':'ok';
 
@@ -222,7 +229,7 @@ function render(){
  const q=$('busca').value.trim().toLowerCase(),fm=$('fmat').value,sb=$('sobaixo').checked;
  const vis=itens.filter(it=>(!fCat||it.cat===fCat)&&(!fm||it.mat===fm)&&(!sb||estado(it)!=='ok')&&(!q||(nomeDe(it)+' '+cat(it.cat).nome+' '+mat(it.mat).nome+' '+(it.est||'')).toLowerCase().includes(q)));
  if(!carregou){$('lista').innerHTML='';return}
- if(!itens.length){$('lista').innerHTML=`<div class="empty"><h3>Nenhum item cadastrado ainda</h3><p>Use <b>Gerar por estágio</b> para criar de uma vez os testes de assimilação de Matemática A a O, por exemplo, ou <b>+ Novo item</b> para cadastrar um por um.</p></div>`;return}
+ if(!itens.length){$('lista').innerHTML=`<div class="empty"><h3>Nenhum item cadastrado ainda</h3><p>Use <b>Gerar por estágio</b> para criar de uma vez os testes de assimilação de Matemática A a O, por exemplo, ou <b>+ Novo item</b> para cadastrar um por um.</p><p><button class="btn pri" id="bTD" ${somenteLeitura?'disabled':''}>Criar todos os testes diagnósticos</button></p><p class="note">Cria os 29 TDs do guia: Matemática K2 a H, Português I2 a H e Inglês K a H, com mínimo 3.</p></div>`;return}
  if(!vis.length){$('lista').innerHTML=`<div class="empty"><h3>Nada encontrado</h3><p>Mude a busca ou os filtros.</p></div>`;return}
  $('lista').innerHTML=CATS.map(c=>{
   const its=vis.filter(i=>cat(i.cat).id===c.id).sort((a,b)=>MATS.findIndex(m=>m.id===a.mat)-MATS.findIndex(m=>m.id===b.mat)||ordEst(a)-ordEst(b)||nomeDe(a).localeCompare(nomeDe(b),'pt'));
@@ -277,7 +284,10 @@ async function movimentar(id,tipo,q,obs){
  }catch(e){it.qtd=antes;render();falha(e)}finally{salvando.delete(id)}
 }
 
-$('lista').addEventListener('click',e=>{
+$('lista').addEventListener('click',async e=>{
+ if(e.target.id==='bTD'){if(!api||!carregou)return;e.target.disabled=true;status('Criando os testes diagnósticos…');
+  const l=[];for(const m of ['mat','port','ing'])for(const[c]of TD[m])if(!itens.some(i=>i.cat==='diag'&&i.mat===m&&i.est===c&&!i.nome))l.push({cat:'diag',mat:m,est:c,nome:'',qtd:0,min:3});
+  try{await api.criarVarios(l);status('')}catch(err){status('');falha(err);e.target.disabled=false}return}
  const a=e.target.closest('[data-a]');if(!a)return;const id=a.closest('.row').dataset.id;const it=itens.find(i=>i.id===id);if(!it)return;
  if(a.dataset.a==='mais')movimentar(id,'entrada',1,'');
  else if(a.dataset.a==='menos'){if(it.qtd>0)movimentar(id,'saida',1,'')}
@@ -288,8 +298,8 @@ $('lista').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.t
 
 // item
 let editId=null;
-function estList(){$('ests').innerHTML=(EST[$('iMat').value]||[]).map(s=>`<option value="${s}">`).join('')}
-$('iMat').addEventListener('change',estList);
+function estList(){$('ests').innerHTML=estDe($('iCat').value,$('iMat').value).map(s=>`<option value="${s}">`).join('')}
+$('iMat').addEventListener('change',estList);$('iCat').addEventListener('change',estList);
 function abrirItem(it){editId=it?.id||null;$('itemTit').textContent=it?'Editar item':'Novo item';$('iCat').value=it?.cat||fCat||'assim';$('iMat').value=it?.mat??($('fmat').value||'mat');$('iEst').value=it?.est||'';$('iNome').value=it?.nome||'';$('iQtd').value=it?.qtd??0;$('iMin').value=it?.min??3;$('iQtd').disabled=!!it;$('iDel').hidden=!it;estList();$('dItem').showModal()}
 $('bNovo').addEventListener('click',()=>{if(!carregou)return;abrirItem(null)});
 $('fItem').addEventListener('submit',async e=>{
@@ -304,10 +314,10 @@ $('fItem').addEventListener('submit',async e=>{
 $('iDel').addEventListener('click',async()=>{const it=itens.find(i=>i.id===editId);if(!it)return;$('dItem').close();if(await aviso('Excluir item?',`"${nomeDe(it)}" sai da lista. O histórico continua.`,true)){try{await api.excluir(it.id)}catch(e){falha(e)}}});
 
 // gerar
-function gerOpts(){const l=EST[$('gMat').value];const o=l.map((s,i)=>`<option value="${i}">${s}</option>`).join('');$('gDe').innerHTML=o;$('gAte').innerHTML=o;$('gDe').value=0;$('gAte').value=l.length-1;gInfo()}
-function gerLista(){const l=EST[$('gMat').value];let a=+$('gDe').value,b=+$('gAte').value;if(a>b)[a,b]=[b,a];return l.slice(a,b+1).filter(s=>!itens.some(i=>i.cat===$('gCat').value&&i.mat===$('gMat').value&&(i.est||'')===s&&!i.nome))}
+function gerOpts(){const l=estDe($('gCat').value,$('gMat').value);const o=l.map((s,i)=>`<option value="${i}">${s}</option>`).join('');$('gDe').innerHTML=o;$('gAte').innerHTML=o;$('gDe').value=0;$('gAte').value=l.length-1;gInfo()}
+function gerLista(){const l=estDe($('gCat').value,$('gMat').value);let a=+$('gDe').value,b=+$('gAte').value;if(a>b)[a,b]=[b,a];return l.slice(a,b+1).filter(s=>!itens.some(i=>i.cat===$('gCat').value&&i.mat===$('gMat').value&&(i.est||'')===s&&!i.nome))}
 function gInfo(){const n=gerLista().length;$('gInfo').textContent=n?`Vai criar ${n} itens.`:'Todos esses estágios já estão cadastrados.'}
-$('gMat').addEventListener('change',gerOpts);['gCat','gDe','gAte'].forEach(i=>$(i).addEventListener('change',gInfo));
+$('gMat').addEventListener('change',gerOpts);$('gCat').addEventListener('change',gerOpts);['gDe','gAte'].forEach(i=>$(i).addEventListener('change',gInfo));
 $('bGerar').addEventListener('click',()=>{if(!carregou)return;if(fCat&&fCat!=='outro'&&fCat!=='livro')$('gCat').value=fCat;if($('fmat').value)$('gMat').value=$('fmat').value;gerOpts();$('dGer').showModal()});
 $('fGer').addEventListener('submit',async e=>{
  e.preventDefault();if(!api)return;const l=gerLista();$('dGer').close();if(!l.length)return;
