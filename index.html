@@ -29,6 +29,9 @@ h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:80
 header .sub{margin:0 0 4px;opacity:.75}@media(max-width:600px){header .sub{display:none}h1{margin-bottom:12px}}.lnk{background:none;border:0;color:inherit;text-decoration:underline;padding:0 4px;min-height:32px}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px 24px;flex-wrap:wrap}
 .kpis{display:flex;gap:10px 24px;text-align:right}
+.lado{display:grid;justify-items:end;gap:10px}
+.logo{width:150px;aspect-ratio:260/61;background:currentColor;-webkit-mask:url(icons/logo.png) center/contain no-repeat;mask:url(icons/logo.png) center/contain no-repeat}
+@media(max-width:600px){.lado{justify-items:start}.logo{width:110px}}
 @media(max-width:600px){.kpis{text-align:left;margin-bottom:4px}}
 .kpi b{display:block;font-size:26px;line-height:1.1;font-weight:800}
 .kpi span{font-size:14px;opacity:.75}
@@ -76,6 +79,14 @@ details.sub .tiles{padding-bottom:12px}
 .tn small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
 .tile .q{grid-row:1;grid-column:2;min-width:48px;font-size:26px}
 .pm{grid-column:1/3;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.pm .ed{display:grid;place-items:center;color:var(--blue)}.pm .ed svg{width:20px;height:20px}
+.rp{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--soft);margin-bottom:6px}
+.rp b{display:block;font-size:17px}.rp small{color:var(--mut);font-size:14px}
+.rp label{display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
+.rp input{width:72px;min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:18px;font-weight:700;text-align:center}
+.rp .btn{background:var(--green);border-color:var(--green);color:#fff}
+.rh{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:800;margin:20px 0 10px}
+.rh i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+@media(max-width:600px){.rp{padding:8px 10px;gap:6px}.rp label span{display:none}.rp .btn{padding:8px 12px}.rp input{width:60px}}
 .pm button{height:40px;border-radius:9px;border:1px solid var(--line);background:var(--bg);font-size:22px;font-weight:800;line-height:1}
 section.grp{margin-bottom:28px}
 .grp h2{display:flex;align-items:center;gap:10px;font-size:22px;margin:0 0 8px;font-weight:800}
@@ -120,7 +131,7 @@ pre{background:var(--soft);padding:14px;border-radius:10px;white-space:pre-wrap;
 <div class="top">
 <div><h1>Estoque de materiais</h1>
 <p class="sub">Testes diagnósticos, testes de assimilação, textbooks e livrinhos, por matéria e estágio.</p></div>
-<div class="kpis" id="kpis"></div>
+<div class="lado"><div class="kpis" id="kpis"></div><div class="logo" role="img" aria-label="Kumon"></div></div>
 </div>
 <nav role="tablist">
 <button role="tab" data-v="estoque" aria-selected="true">Estoque</button>
@@ -150,9 +161,9 @@ pre{background:var(--soft);padding:14px;border-radius:10px;white-space:pre-wrap;
 </div>
 
 <div id="v-repor" hidden>
-<p class="note">Itens com quantidade igual ou abaixo do mínimo. A sugestão de pedido completa até o dobro do mínimo.</p>
-<div class="bar"><button class="btn pri" id="bCopiar">Copiar lista</button><span class="note" id="copiado"></span></div>
-<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Tem</th><th>Mínimo</th><th>Pedir</th></tr></thead><tbody id="trepor"></tbody></table></div>
+<div class="bar"><button class="btn pri" id="bCopiar">Copiar lista pra pedir</button><span class="note" id="copiado"></span></div>
+<p class="note" style="margin-top:-10px">Aqui aparece tudo que está no mínimo ou abaixo. Ajuste quanto pedir, copie a lista e, quando o material chegar, toque em <b>Chegou</b>.</p>
+<div id="trepor"></div>
 </div>
 
 <div id="v-hist" hidden>
@@ -220,7 +231,7 @@ pre{background:var(--soft);padding:14px;border-radius:10px;white-space:pre-wrap;
 <div class="acts"><button class="btn pri">Entendi</button></div>
 </form></dialog>
 
-<dialog id="dMsg"><form method="dialog"><h3 id="msgTit"></h3><p id="msgTxt" style="margin:0"></p><div class="acts"><button class="btn" value="no" id="msgNo">Cancelar</button><button class="btn pri" value="yes" id="msgYes">OK</button></div></form></dialog>
+<dialog id="dMsg"><form method="dialog"><h3 id="msgTit"></h3><p id="msgTxt" style="margin:0;white-space:pre-wrap;user-select:text"></p><div class="acts"><button class="btn" value="no" id="msgNo">Cancelar</button><button class="btn pri" value="yes" id="msgYes">OK</button></div></form></dialog>
 
 <script>
 {
@@ -303,11 +314,21 @@ function render(){
   return `<details class="cat" data-cat="${c.id}" data-k="${c.id}" style="--c:${c.c}" ${aberto?'open':''}><summary><b>${esc(c.nome)}</b><span class="note">${todos.length} itens</span>${falta?`<span class="tag low">${falta} pra repor</span>`:'<span class="tag ok">tudo ok</span>'}</summary><div class="body">${grupos.map(([m,l])=>{const k=c.id+':'+(m.id||'x'),fm=l.filter(i=>estado(i)!=='ok').length;return `<details class="sub" data-k="${k}" ${filtrando||abertos.has(k)||grupos.length===1?'open':''}><summary><i class="dot" style="--d:${({mat:'var(--blue)',port:'var(--amber)',ing:'var(--red)'})[m.id]||'var(--mut)'}"></i><span>${esc(m.id?m.nome:'Outros')}</span><span class="note">${l.length}</span>${fm?`<span class="tag low">${fm} pra repor</span>`:''}</summary><div class="tiles">${l.map(tile).join('')}</div></details>`}).join('')}</div></details>`}).join('');
 }
 
+const pedirEdit=new Map();
+const qPedir=i=>pedirEdit.has(i.id)?pedirEdit.get(i.id):pedir(i);
+function listaRepor(){return itens.filter(i=>estado(i)!=='ok').sort((a,b)=>CATS.indexOf(cat(a.cat))-CATS.indexOf(cat(b.cat))||MATS.findIndex(m=>m.id===a.mat)-MATS.findIndex(m=>m.id===b.mat)||ordEst(a)-ordEst(b))}
 function renderRepor(){
- const l=itens.filter(i=>estado(i)!=='ok').sort((a,b)=>CATS.indexOf(cat(a.cat))-CATS.indexOf(cat(b.cat))||MATS.findIndex(m=>m.id===a.mat)-MATS.findIndex(m=>m.id===b.mat)||ordEst(a)-ordEst(b));
- $('trepor').innerHTML=l.length?l.map(i=>`<tr><td>${esc(nomeDe(i))}</td><td class="n ${i.qtd<=0?'out':''}">${i.qtd}</td><td class="n">${i.min}</td><td class="n">${pedir(i)}</td></tr>`).join(''):`<tr><td colspan="4" class="note">Tudo acima do mínimo. Nada para repor.</td></tr>`;
+ const l=listaRepor();
+ if($('trepor').contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return l;
+ $('trepor').innerHTML=l.length?CATS.map(c=>{const its=l.filter(i=>cat(i.cat).id===c.id);if(!its.length)return'';
+  return `<div class="rh" style="--c:${c.c}"><i></i>${esc(c.nome)} <span class="note">${its.length}</span></div>`+its.map(i=>`<div class="rp" data-id="${esc(i.id)}"><div><b>${esc(i.nome||[mat(i.mat).nome,i.est].filter(Boolean).join(' '))}</b><small>Tem ${i.qtd} · mínimo ${i.min}</small></div><label><span>Pedir</span> <input type="number" min="0" step="1" inputmode="numeric" value="${qPedir(i)}" data-r="q" aria-label="Quantidade a pedir de ${esc(nomeDe(i))}"></label><button class="btn" data-r="ok" ${somenteLeitura?'disabled':''}>Chegou</button></div>`).join('')}).join('')
+  :`<div class="empty"><h3>Nada pra repor</h3><p>Tudo está acima do mínimo.</p></div>`;
  return l;
 }
+$('trepor').addEventListener('input',e=>{if(e.target.dataset.r==='q')pedirEdit.set(e.target.closest('[data-id]').dataset.id,num(e.target.value))});
+$('trepor').addEventListener('click',async e=>{if(e.target.dataset.r!=='ok')return;const row=e.target.closest('[data-id]'),id=row.dataset.id,it=itens.find(i=>i.id===id);if(!it)return;
+ const q=num(row.querySelector('input').value);if(q<1)return;e.target.disabled=true;e.target.textContent='Salvando…';
+ await movimentar(id,'entrada',q,'Reposição');pedirEdit.delete(id);document.activeElement?.blur?.();renderRepor()});
 const pedir=i=>Math.max(1,i.min*2-i.qtd);
 
 function renderHist(){
@@ -423,7 +444,7 @@ $('fGer').addEventListener('submit',async e=>{
 });
 
 // copiar
-$('bCopiar').addEventListener('click',async()=>{const l=renderRepor();const hoje=new Date().toLocaleDateString('pt-BR');const txt=`Reposição de materiais (${hoje})\n`+(l.length?l.map(i=>`- ${nomeDe(i)}: pedir ${pedir(i)} (tem ${i.qtd})`).join('\n'):'Nada para repor.');try{await navigator.clipboard.writeText(txt);$('copiado').textContent='Copiado.'}catch{$('copiado').textContent='Não deu para copiar automaticamente. Selecione a tabela e copie.'}setTimeout(()=>$('copiado').textContent='',4000)});
+$('bCopiar').addEventListener('click',async()=>{const l=listaRepor().filter(i=>qPedir(i)>0);const hoje=new Date().toLocaleDateString('pt-BR');const txt=`Reposição de materiais (${hoje})\n`+(l.length?CATS.map(c=>{const its=l.filter(i=>cat(i.cat).id===c.id);return its.length?`\n${c.nome}:\n`+its.map(i=>`- ${nomeDe(i)}: ${qPedir(i)}`).join('\n'):''}).join('\n'):'Nada para repor.');try{await navigator.clipboard.writeText(txt);$('copiado').textContent='Copiado.'}catch{aviso('Copie a lista abaixo',txt)}setTimeout(()=>$('copiado').textContent='',4000)});
 
 addEventListener('claude:export',e=>e.detail.setRows('#lista',itens.map(i=>({Item:nomeDe(i),Categoria:cat(i.cat).nome,'Matéria':mat(i.mat).nome,'Estágio':i.est||'',Quantidade:i.qtd,'Mínimo':i.min}))));
 
