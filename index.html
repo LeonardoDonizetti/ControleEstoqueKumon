@@ -60,7 +60,7 @@ details.cat[open]>summary::after{transform:rotate(-135deg)}
 .tn{background:none;border:0;text-align:left;padding:2px;font-weight:800;font-size:17px;line-height:1.2;overflow-wrap:anywhere}
 .tn small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
 .tile .q{grid-row:1;grid-column:2;min-width:48px;font-size:26px}
-.pm{grid-column:1/3;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pm{grid-column:1/3;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.pm .ed{display:grid;place-items:center;color:var(--blue)}.pm .ed svg{width:20px;height:20px}
 .pm button{height:40px;border-radius:9px;border:1px solid var(--line);background:var(--bg);font-size:22px;font-weight:800;line-height:1}
 section.grp{margin-bottom:28px}
 .grp h2{display:flex;align-items:center;gap:10px;font-size:22px;margin:0 0 8px;font-weight:800}
@@ -146,7 +146,7 @@ pre{background:var(--soft);padding:14px;border-radius:10px;white-space:pre-wrap;
 <dialog id="dMov"><form method="dialog" id="fMov">
 <h3 id="movTit">Movimentar</h3>
 <p class="note" id="movSub" style="margin:0"></p>
-<div class="seg" id="movTipo"><button type="button" data-t="saida" aria-pressed="true">Saída</button><button type="button" data-t="entrada" aria-pressed="false">Entrada</button><button type="button" data-t="ajuste" aria-pressed="false">Contagem</button></div>
+<div class="seg" id="movTipo"><button type="button" data-t="ajuste" aria-pressed="false">Definir total</button><button type="button" data-t="entrada" aria-pressed="false">Entrada</button><button type="button" data-t="saida" aria-pressed="true">Saída</button></div>
 <label><span id="movQLbl">Quantidade</span><input type="number" id="movQ" min="0" step="1" inputmode="numeric" required></label>
 <label>Observação (opcional)<input id="movObs" placeholder="Ex.: aluno Pedro, pedido nº 123"></label>
 <div class="acts"><button type="button" class="btn" data-close>Cancelar</button><button class="btn pri" id="movOk">Registrar</button></div>
@@ -254,7 +254,7 @@ function kpis(){
 
 let abertos=new Set();try{abertos=new Set(JSON.parse(localStorage.getItem('estoque.abertos')||'[]'))}catch{}
 function tile(it){const e=estado(it);const rot=it.nome||it.est||nomeDe(it);const sub=it.nome?[it.est].filter(Boolean).join(''):serieTD(it);const n=esc(nomeDe(it));const dis=somenteLeitura?'disabled':'';
- return `<div class="tile ${e==='ok'?'':e}" data-id="${esc(it.id)}"><button class="tn" data-a="edit" title="Editar ${n}">${esc(rot)}${sub?`<small>${esc(sub)}</small>`:''}</button><button class="q" data-a="mov" aria-label="${n}: ${it.qtd} em estoque. Registrar movimento">${it.qtd}</button><div class="pm"><button data-a="menos" aria-label="Tirar 1 de ${n}" ${dis}>−</button><button data-a="mais" aria-label="Pôr 1 em ${n}" ${dis}>+</button></div></div>`}
+ return `<div class="tile ${e==='ok'?'':e}" data-id="${esc(it.id)}"><button class="tn" data-a="edit" title="Editar ${n}">${esc(rot)}${sub?`<small>${esc(sub)}</small>`:''}</button><button class="q" data-a="mov" aria-label="${n}: ${it.qtd} em estoque. Registrar movimento">${it.qtd}</button><div class="pm"><button data-a="menos" aria-label="Tirar 1 de ${n}" ${dis}>−</button><button class="ed" data-a="num" aria-label="Digitar a quantidade de ${n}" title="Digitar a quantidade" ${dis}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button><button data-a="mais" aria-label="Pôr 1 em ${n}" ${dis}>+</button></div></div>`}
 function render(){
  kpis();
  const q=$('busca').value.trim().toLowerCase(),fm=$('fmat').value,sb=$('sobaixo').getAttribute('aria-pressed')==='true';
@@ -301,9 +301,9 @@ const falha=e=>{const c=e?.code;if(c==='invalid_argument'&&!somenteLeitura){some
 
 // movimentação
 let movItem=null,movTipo='saida';
-function setTipo(t){movTipo=t;document.querySelectorAll('#movTipo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));$('movQLbl').textContent=t==='ajuste'?'Quantidade contada na prateleira':'Quantidade';$('movOk').textContent=t==='saida'?'Registrar saída':t==='entrada'?'Registrar entrada':'Salvar contagem';$('movQ').value=t==='ajuste'?(movItem?.qtd??0):1}
+function setTipo(t){movTipo=t;document.querySelectorAll('#movTipo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));$('movQLbl').textContent=t==='ajuste'?'Quantos tem agora':t==='entrada'?'Quantos chegaram':'Quantos saíram';$('movOk').textContent=t==='saida'?'Registrar saída':t==='entrada'?'Registrar entrada':'Salvar contagem';$('movQ').value=t==='ajuste'?(movItem?.qtd??0):1}
 $('movTipo').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTipo(b.dataset.t)});
-function abrirMov(it){movItem=it;$('movTit').textContent=nomeDe(it);$('movSub').textContent=`Em estoque: ${it.qtd} · mínimo ${it.min}`;$('movObs').value='';$('movQ').value=1;setTipo('saida');$('dMov').showModal();$('movQ').select()}
+function abrirMov(it,tipo='saida'){movItem=it;$('movTit').textContent=nomeDe(it);$('movSub').textContent=`Em estoque: ${it.qtd} · mínimo ${it.min}`;$('movObs').value='';$('movQ').value=1;setTipo(tipo);$('dMov').showModal();$('movQ').select()}
 $('fMov').addEventListener('submit',async e=>{e.preventDefault();const q=num($('movQ').value);if(movTipo!=='ajuste'&&q<1)return;$('dMov').close();await movimentar(movItem.id,movTipo,q,$('movObs').value.trim())});
 
 const salvando=new Set();
@@ -324,7 +324,7 @@ $('lista').addEventListener('click',async e=>{
  const a=e.target.closest('[data-a]');if(!a)return;const id=a.closest('[data-id]').dataset.id;const it=itens.find(i=>i.id===id);if(!it)return;
  if(a.dataset.a==='mais')movimentar(id,'entrada',1,'');
  else if(a.dataset.a==='menos'){if(it.qtd>0)movimentar(id,'saida',1,'')}
- else if(a.dataset.a==='mov'){if(!somenteLeitura)abrirMov(it)}
+ else if(a.dataset.a==='mov'||a.dataset.a==='num'){if(!somenteLeitura)abrirMov(it,'ajuste')}
  else if(a.dataset.a==='edit')abrirItem(it);
 });
 $('lista').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset.a==='edit'){e.preventDefault();e.target.click()}});
