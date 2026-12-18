@@ -53,7 +53,8 @@ details.cat[open]>summary::after{transform:rotate(-135deg)}
 .cat summary .tag{margin-left:4px}
 .cat .body{padding:0 16px 4px}
 .cat h3{font-size:15px;color:var(--mut);margin:12px 0 8px;font-weight:700}
-details.sub{border-top:1px solid var(--line)}
+details.sub{border-top:1px solid var(--line);margin-left:18px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--d);flex:none}
 details.sub>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 4px;cursor:pointer;min-height:52px;font-weight:700;font-size:17px}
 details.sub>summary::-webkit-details-marker{display:none}
 details.sub>summary::after{content:'';width:8px;height:8px;border-right:2.5px solid var(--mut);border-bottom:2.5px solid var(--mut);transform:rotate(45deg);margin-left:auto;flex:none}
@@ -280,7 +281,7 @@ function render(){
   const todos=itens.filter(i=>cat(i.cat).id===c.id),falta=todos.filter(i=>estado(i)!=='ok').length;
   const aberto=filtrando||abertos.has(c.id);
   const grupos=MATS.map(m=>[m,its.filter(i=>mat(i.mat).id===m.id)]).filter(g=>g[1].length);
-  return `<details class="cat" data-cat="${c.id}" data-k="${c.id}" style="--c:${c.c}" ${aberto?'open':''}><summary><b>${esc(c.nome)}</b><span class="note">${todos.length} itens</span>${falta?`<span class="tag low">${falta} pra repor</span>`:'<span class="tag ok">tudo ok</span>'}</summary><div class="body">${grupos.map(([m,l])=>{const k=c.id+':'+(m.id||'x'),fm=l.filter(i=>estado(i)!=='ok').length;return `<details class="sub" data-k="${k}" ${filtrando||abertos.has(k)||grupos.length===1?'open':''}><summary><span>${esc(m.id?m.nome:'Outros')}</span><span class="note">${l.length}</span>${fm?`<span class="tag low">${fm} pra repor</span>`:''}</summary><div class="tiles">${l.map(tile).join('')}</div></details>`}).join('')}</div></details>`}).join('');
+  return `<details class="cat" data-cat="${c.id}" data-k="${c.id}" style="--c:${c.c}" ${aberto?'open':''}><summary><b>${esc(c.nome)}</b><span class="note">${todos.length} itens</span>${falta?`<span class="tag low">${falta} pra repor</span>`:'<span class="tag ok">tudo ok</span>'}</summary><div class="body">${grupos.map(([m,l])=>{const k=c.id+':'+(m.id||'x'),fm=l.filter(i=>estado(i)!=='ok').length;return `<details class="sub" data-k="${k}" ${filtrando||abertos.has(k)||grupos.length===1?'open':''}><summary><i class="dot" style="--d:${({mat:'var(--blue)',port:'var(--amber)',ing:'var(--red)'})[m.id]||'var(--mut)'}"></i><span>${esc(m.id?m.nome:'Outros')}</span><span class="note">${l.length}</span>${fm?`<span class="tag low">${fm} pra repor</span>`:''}</summary><div class="tiles">${l.map(tile).join('')}</div></details>`}).join('')}</div></details>`}).join('');
 }
 
 function renderRepor(){
