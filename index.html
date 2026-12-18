@@ -192,7 +192,7 @@ const ordEst=it=>{const l=EST[it.mat]||[];const i=l.indexOf((it.est||'').toUpper
 const num=v=>Math.max(0,Math.floor(Number(v)||0));
 const estado=it=>it.qtd<=0?'zero':it.qtd<=it.min?'low':'ok';
 
-let db=null,itens=[],movs=[],carregou=false,somenteLeitura=false;
+let api=null,itens=[],movs=[],carregou=false,somenteLeitura=false;
 let fCat='',view='estoque';
 const status=t=>$('status').textContent=t||'';
 
@@ -258,15 +258,14 @@ $('fMov').addEventListener('submit',async e=>{e.preventDefault();const q=num($('
 
 const salvando=new Set();
 async function movimentar(id,tipo,q,obs){
- const it=itens.find(i=>i.id===id);if(!it||!db)return;
+ const it=itens.find(i=>i.id===id);if(!it||!api)return;
  if(salvando.has(id))return;
  const antes=it.qtd;let depois=tipo==='entrada'?antes+q:tipo==='saida'?antes-q:q;
  if(depois<0){const ok=await aviso('Estoque ficaria negativo',`Tem ${antes} em estoque. Registrar saída de ${q} mesmo assim? O saldo fica em 0.`,true);if(!ok)return;depois=0}
  if(depois===antes&&tipo==='ajuste')return;
  salvando.add(id);it.qtd=depois;render();if(view==='repor')renderRepor();
  try{
-  await db.doc('itens/'+id).update({qtd:depois,at:new Date().toISOString()});
-  await db.collection('movs').add({item:id,nomeItem:nomeDe(it),tipo,q:tipo==='ajuste'?Math.abs(depois-antes):q,antes,depois,obs:obs||'',t:new Date().toISOString()});
+  await api.movimentar(it,tipo,q,obs||'',antes,depois);
  }catch(e){it.qtd=antes;render();falha(e)}finally{salvando.delete(id)}
 }
 
@@ -286,16 +285,15 @@ $('iMat').addEventListener('change',estList);
 function abrirItem(it){editId=it?.id||null;$('itemTit').textContent=it?'Editar item':'Novo item';$('iCat').value=it?.cat||fCat||'assim';$('iMat').value=it?.mat??($('fmat').value||'mat');$('iEst').value=it?.est||'';$('iNome').value=it?.nome||'';$('iQtd').value=it?.qtd??0;$('iMin').value=it?.min??3;$('iQtd').disabled=!!it;$('iDel').hidden=!it;estList();$('dItem').showModal()}
 $('bNovo').addEventListener('click',()=>{if(!carregou)return;abrirItem(null)});
 $('fItem').addEventListener('submit',async e=>{
- e.preventDefault();if(!db)return;
+ e.preventDefault();if(!api)return;
  const d={cat:$('iCat').value,mat:$('iMat').value,est:$('iEst').value.trim().toUpperCase(),nome:$('iNome').value.trim(),min:num($('iMin').value),at:new Date().toISOString()};
  if(!d.est&&!d.nome){$('iNome').focus();$('iNome').placeholder='Informe estágio ou nome';return}
  $('dItem').close();
  try{
-  if(editId)await db.doc('itens/'+editId).update(d);
-  else{const q=num($('iQtd').value);const ref=await db.collection('itens').add({...d,qtd:q});if(q>0)await db.collection('movs').add({item:ref.id,nomeItem:nomeDe(d),tipo:'ajuste',q,antes:0,depois:q,obs:'Cadastro',t:new Date().toISOString()})}
+  await api.salvarItem(editId,editId?d:{...d,qtd:num($('iQtd').value)});
  }catch(err){falha(err)}
 });
-$('iDel').addEventListener('click',async()=>{const it=itens.find(i=>i.id===editId);if(!it)return;$('dItem').close();if(await aviso('Excluir item?',`"${nomeDe(it)}" sai da lista. O histórico continua.`,true)){try{await db.doc('itens/'+it.id).delete()}catch(e){falha(e)}}});
+$('iDel').addEventListener('click',async()=>{const it=itens.find(i=>i.id===editId);if(!it)return;$('dItem').close();if(await aviso('Excluir item?',`"${nomeDe(it)}" sai da lista. O histórico continua.`,true)){try{await api.excluir(it.id)}catch(e){falha(e)}}});
 
 // gerar
 function gerOpts(){const l=EST[$('gMat').value];const o=l.map((s,i)=>`<option value="${i}">${s}</option>`).join('');$('gDe').innerHTML=o;$('gAte').innerHTML=o;$('gDe').value=0;$('gAte').value=l.length-1;gInfo()}
@@ -304,10 +302,10 @@ function gInfo(){const n=gerLista().length;$('gInfo').textContent=n?`Vai criar $
 $('gMat').addEventListener('change',gerOpts);['gCat','gDe','gAte'].forEach(i=>$(i).addEventListener('change',gInfo));
 $('bGerar').addEventListener('click',()=>{if(!carregou)return;if(fCat&&fCat!=='outro'&&fCat!=='livro')$('gCat').value=fCat;if($('fmat').value)$('gMat').value=$('fmat').value;gerOpts();$('dGer').showModal()});
 $('fGer').addEventListener('submit',async e=>{
- e.preventDefault();if(!db)return;const l=gerLista();$('dGer').close();if(!l.length)return;
+ e.preventDefault();if(!api)return;const l=gerLista();$('dGer').close();if(!l.length)return;
  const base={cat:$('gCat').value,mat:$('gMat').value,nome:'',qtd:0,min:num($('gMin').value)};
  status(`Criando ${l.length} itens…`);
- try{for(const s of l)await db.collection('itens').add({...base,est:s,at:new Date().toISOString()});status('')}catch(err){status('');falha(err)}
+ try{await api.criarVarios(l.map(x=>({...base,est:x})));status('')}catch(err){status('');falha(err)}
 });
 
 // copiar
@@ -315,18 +313,49 @@ $('bCopiar').addEventListener('click',async()=>{const l=renderRepor();const hoje
 
 addEventListener('claude:export',e=>e.detail.setRows('#lista',itens.map(i=>({Item:nomeDe(i),Categoria:cat(i.cat).nome,'Matéria':mat(i.mat).nome,'Estágio':i.est||'',Quantidade:i.qtd,'Mínimo':i.min}))));
 
-// dados
+// dados: no Claude usa o banco do artifact; no Google Apps Script usa a planilha
+const pegaItens=l=>l.map(x=>({id:String(x.id),cat:String(x.cat||'outro'),mat:String(x.mat||''),est:String(x.est||''),nome:String(x.nome||''),qtd:num(x.qtd),min:num(x.min)}));
+function aplicar(st){itens=pegaItens(st.itens);movs=st.movs;carregou=true;status('');render();if(view==='repor')renderRepor();if(view==='hist')renderHist()}
+function apiPlanilha(){
+ const gs=(fn,...a)=>new Promise((ok,err)=>google.script.run.withSuccessHandler(ok).withFailureHandler(err)[fn](...a));
+ const w=async(fn,...a)=>aplicar(await gs(fn,...a));
+ return{
+  iniciar(){const atualiza=()=>{if(!salvando.size)gs('listar').then(aplicar,()=>status('Não foi possível ler a planilha. Tentando de novo…'))};atualiza();setInterval(atualiza,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)atualiza()})},
+  movimentar:(it,tipo,q,obs)=>w('movimentar',it.id,tipo,q,obs,nomeDe(it)),
+  salvarItem:(id,d)=>w('salvarItem',id||'',{...d,nomeItem:nomeDe(d)}),
+  excluir:id=>w('excluirItem',id),
+  criarVarios:l=>w('criarVarios',l)};
+}
+function apiClaude(db){
+ return{
+  iniciar(timer){
+   db.collection('itens').onSnapshot(s=>{
+    itens=pegaItens(s.docs.map(d=>({...d.data(),id:d.id})));
+    if(!s.metadata.fromCache){carregou=true;clearTimeout(timer);status('')}else if(s.size){carregou=true}
+    render();if(view==='repor')renderRepor();
+   },e=>{clearTimeout(timer);status('Conexão com o estoque perdida. Recarregue a página.')});
+   db.collection('movs').orderBy('t','desc').limit(300).onSnapshot(s=>{movs=s.docs.map(d=>d.data());if(view==='hist')renderHist()},()=>{});
+  },
+  async movimentar(it,tipo,q,obs,antes,depois){
+   await db.doc('itens/'+it.id).update({qtd:depois,at:new Date().toISOString()});
+   await db.collection('movs').add({item:it.id,nomeItem:nomeDe(it),tipo,q:tipo==='ajuste'?Math.abs(depois-antes):q,antes,depois,obs,t:new Date().toISOString()});
+  },
+  async salvarItem(id,d){
+   const at=new Date().toISOString();
+   if(id){const{qtd,...r}=d;await db.doc('itens/'+id).update({...r,at});return}
+   const ref=await db.collection('itens').add({...d,at});
+   if(d.qtd>0)await db.collection('movs').add({item:ref.id,nomeItem:nomeDe(d),tipo:'ajuste',q:d.qtd,antes:0,depois:d.qtd,obs:'Cadastro',t:at});
+  },
+  excluir:id=>db.doc('itens/'+id).delete(),
+  async criarVarios(l){for(const d of l)await db.collection('itens').add({...d,at:new Date().toISOString()})}};
+}
 render();kpis();
 (async()=>{
+ if(typeof google!=='undefined'&&google.script?.run){api=apiPlanilha();api.iniciar();return}
  const timer=setTimeout(()=>{if(!carregou)status('Não foi possível carregar o estoque ainda. Verifique a conexão; a página tenta de novo sozinha.')},10000);
- db=await window.claude?.use?.('db').catch(()=>null);
- if(!db){clearTimeout(timer);status('O estoque só funciona com login no Claude. Entre na sua conta e abra a página de novo.');return}
- db.collection('itens').onSnapshot(s=>{
-  itens=s.docs.map(d=>{const x=d.data();return{id:d.id,cat:String(x.cat||'outro'),mat:String(x.mat||''),est:String(x.est||''),nome:String(x.nome||''),qtd:num(x.qtd),min:num(x.min)}});
-  if(!s.metadata.fromCache){carregou=true;clearTimeout(timer);status('')}else if(s.size){carregou=true}
-  render();if(view==='repor')renderRepor();
- },e=>{clearTimeout(timer);status('Conexão com o estoque perdida. Recarregue a página.')});
- db.collection('movs').orderBy('t','desc').limit(300).onSnapshot(s=>{movs=s.docs.map(d=>d.data());if(view==='hist')renderHist()},()=>{});
+ const db=await window.claude?.use?.('db').catch(()=>null);
+ if(!db){clearTimeout(timer);status('Abra esta página pelo link do Claude ou pelo app da planilha do Google para usar o estoque.');return}
+ api=apiClaude(db);api.iniciar(timer);
 })();
 }
 </script>
