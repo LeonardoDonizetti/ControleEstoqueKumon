@@ -11,7 +11,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#14171c,#eef0f3);--mut:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e4e6ea,#262b33);--soft:light-dark(#f4f5f7,#171b22);
 --red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -411,7 +411,7 @@ addEventListener('claude:export',e=>e.detail.setRows('#lista',itens.map(i=>({Ite
 const pegaItens=l=>l.map(x=>{const id=String(x.id),v=(pend.has(id)||voando.has(id))&&itens.find(i=>i.id===id);return v?{...v}:({id:String(x.id),cat:String(x.cat||'outro'),mat:String(x.mat||''),est:String(x.est||''),nome:String(x.nome||''),qtd:num(x.qtd),min:num(x.min)})});
 function aplicar(st){itens=pegaItens(st.itens);movs=st.movs;carregou=true;status('');render();if(view==='repor')renderRepor();if(view==='hist')renderHist()}
 // Endereço do Apps Script (protegido por senha no servidor). Vazio = pede no aparelho.
-const URL_PADRAO='';
+const URL_PADRAO='https://script.google.com/macros/s/AKfycbz0O3XgQSQgsxc4qgDra9QfedNoASxKweShp-Ch1x6Gg9XVmhheVJ3VxSVY7u3OGJ7F/exec';
 const CHAVE_URL='estoque.planilhaUrl',CHAVE_SENHA='estoque.senha';
 const ler=k=>{try{return localStorage.getItem(k)||''}catch{return''}};
 const gravar=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};

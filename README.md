@@ -27,7 +27,7 @@ O site **https://leonardodonizetti.github.io/ControleEstoqueKumon/** é só a te
 2. No arquivo `Código.gs`, apague tudo e cole o conteúdo de [`apps-script/Code.gs`](apps-script/Code.gs). Salve.
 3. **Senha:** engrenagem (**Configurações do projeto**) → **Propriedades do script** → **Adicionar propriedade**. Nome: `SENHA`. Valor: a senha que a equipe vai usar (de preferência 6 números ou mais). Salve.
 4. **Implantar → Nova implantação** → **App da Web**. Executar como: **Eu**. Quem pode acessar: **Qualquer pessoa**. Autorize e copie o URL que termina com `/exec`.
-5. Abra o site. Ele pede a senha (e o URL, se ainda não estiver no código). Cada aparelho pede uma vez só.
+5. Abra o site. Ele pede só a senha (o URL da planilha da unidade já está no código, em `URL_PADRAO`). Cada aparelho pede uma vez só.
 
 ### Segurança
 - Toda leitura e gravação passa pelo `doPost` e exige a senha, que fica só nas Propriedades do script (nunca no repositório).
