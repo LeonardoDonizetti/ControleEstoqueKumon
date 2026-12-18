@@ -3,28 +3,43 @@
  * Guarda os dados na própria planilha, em duas abas criadas sozinhas:
  *   Itens          id | cat | mat | est | nome | qtd | min | at
  *   Movimentacoes  t | item | nomeItem | tipo | q | antes | depois | obs
- * A página (arquivo "index") é a mesma do repositório.
+ * A tela fica no GitHub Pages e conversa com este script por POST, com senha.
  */
 const ABA_I = 'Itens', ABA_M = 'Movimentacoes';
 const CI = ['id', 'cat', 'mat', 'est', 'nome', 'qtd', 'min', 'at'];
 const CM = ['t', 'item', 'nomeItem', 'tipo', 'q', 'antes', 'depois', 'obs'];
 
-function doGet(e) {
-  // Chamado pelo GitHub Pages: ?fn=listar devolve os dados em JSON
-  if (e && e.parameter && e.parameter.fn === 'listar') return json_({ ok: true, data: estado_() });
-  return HtmlService.createHtmlOutputFromFile('index')
-    .setTitle('Estoque de materiais')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+/* ---- Segurança ----
+ * Toda chamada precisa da senha guardada em Propriedades do script (chave SENHA).
+ * Configure em: Apps Script → Configurações do projeto (engrenagem) → Propriedades do script.
+ * Sem a senha certa ninguém lê nem altera nada. Depois de 10 senhas erradas
+ * em 15 minutos, o acesso fica bloqueado por 15 minutos.
+ */
+function conferirSenha_(senha) {
+  const certa = PropertiesService.getScriptProperties().getProperty('SENHA');
+  if (!certa) throw new Error('A senha ainda não foi configurada no Apps Script.');
+  const cache = CacheService.getScriptCache();
+  const falhas = Number(cache.get('falhas') || 0);
+  if (falhas >= 10) throw new Error('Muitas tentativas erradas. Espere 15 minutos.');
+  if (String(senha || '') !== certa) {
+    cache.put('falhas', String(falhas + 1), 900);
+    throw new Error('SENHA_ERRADA');
+  }
 }
 
-// Chamado pelo GitHub Pages para gravar: corpo {fn, args}
+function doGet() {
+  return ContentService.createTextOutput('Estoque de materiais: use o site do GitHub Pages.');
+}
+
+// Única porta de entrada: corpo {senha, fn, args}
 function doPost(e) {
-  const permitidas = { listar: listar, movimentar: movimentar, salvarItem: salvarItem, criarVarios: criarVarios, excluirItem: excluirItem };
+  const permitidas = { listar: listar_, movimentar: movimentar_, salvarItem: salvarItem_, criarVarios: criarVarios_, excluirItem: excluirItem_ };
   try {
     const req = JSON.parse(e.postData.contents);
+    conferirSenha_(req.senha);
     const f = permitidas[req.fn];
     if (!f) throw new Error('Função desconhecida');
-    return json_({ ok: true, data: f.apply(null, req.args || []) });
+    return json_({ ok: true, data: f.apply(null, Array.isArray(req.args) ? req.args : []) });
   } catch (err) {
     return json_({ ok: false, erro: String(err && err.message || err) });
   }
@@ -90,16 +105,31 @@ function registrar_(item, nome, tipo, q, antes, depois, obs) {
 
 const inteiro_ = v => Math.max(0, Math.floor(Number(v) || 0));
 
-/* ---- funções chamadas pela página ---- */
+/* ---- validação: só aceita valores esperados ---- */
+const CATS_ = ['diag', 'assim', 'textbook', 'livro', 'outro'];
+const MATS_ = ['mat', 'port', 'ing', ''];
+const TIPOS_ = ['entrada', 'saida', 'ajuste'];
+// texto curto e sem fórmula de planilha (=, +, -, @ no começo)
+const txt_ = (v, max) => String(v == null ? '' : v).slice(0, max || 80).replace(/^[=+\-@\t\r]+/, '');
+const qtdOk_ = v => Math.min(100000, inteiro_(v));
+function item_(d) {
+  d = d || {};
+  if (CATS_.indexOf(d.cat) < 0) throw new Error('Categoria inválida');
+  if (MATS_.indexOf(d.mat || '') < 0) throw new Error('Matéria inválida');
+  return { cat: d.cat, mat: d.mat || '', est: txt_(d.est, 10).toUpperCase(), nome: txt_(d.nome, 80), min: qtdOk_(d.min), qtd: qtdOk_(d.qtd), nomeItem: txt_(d.nomeItem, 120) };
+}
 
-function listar() { return estado_(); }
+/* ---- funções da página (privadas: só o doPost chama) ---- */
 
-function movimentar(id, tipo, q, obs, nome) {
+function listar_() { return estado_(); }
+
+function movimentar_(id, tipo, q, obs, nome) {
+  if (TIPOS_.indexOf(tipo) < 0) throw new Error('Tipo inválido');
+  q = qtdOk_(q); obs = txt_(obs, 120); nome = txt_(nome, 120);
   return comLock_(() => {
     const sh = aba_(ABA_I, CI);
     const r = linhaDo_(sh, id);
     const antes = Number(sh.getRange(r, 6).getValue()) || 0;
-    q = inteiro_(q);
     let depois = tipo === 'entrada' ? antes + q : tipo === 'saida' ? antes - q : q;
     if (depois < 0) depois = 0;
     sh.getRange(r, 6).setValue(depois);
@@ -108,31 +138,33 @@ function movimentar(id, tipo, q, obs, nome) {
   });
 }
 
-function salvarItem(id, d) {
+function salvarItem_(id, d) {
+  d = item_(d);
   return comLock_(() => {
     const sh = aba_(ABA_I, CI);
     if (id) {
       const r = linhaDo_(sh, id);
       sh.getRange(r, 2, 1, 4).setValues([[d.cat, d.mat, d.est, d.nome]]);
-      sh.getRange(r, 7, 1, 2).setValues([[inteiro_(d.min), new Date()]]);
+      sh.getRange(r, 7, 1, 2).setValues([[d.min, new Date()]]);
     } else {
       const nid = Utilities.getUuid();
-      const q = inteiro_(d.qtd);
-      sh.appendRow([nid, d.cat, d.mat, d.est, d.nome, q, inteiro_(d.min), new Date()]);
-      if (q > 0) registrar_(nid, d.nomeItem, 'ajuste', q, 0, q, 'Cadastro');
+      sh.appendRow([nid, d.cat, d.mat, d.est, d.nome, d.qtd, d.min, new Date()]);
+      if (d.qtd > 0) registrar_(nid, d.nomeItem, 'ajuste', d.qtd, 0, d.qtd, 'Cadastro');
     }
   });
 }
 
-function criarVarios(lista) {
+function criarVarios_(lista) {
+  if (!Array.isArray(lista) || lista.length > 300) throw new Error('Lista inválida');
+  const itens = lista.map(item_);
   return comLock_(() => {
     const sh = aba_(ABA_I, CI);
-    const rows = lista.map(d => [Utilities.getUuid(), d.cat, d.mat, d.est, d.nome || '', 0, inteiro_(d.min), new Date()]);
+    const rows = itens.map(d => [Utilities.getUuid(), d.cat, d.mat, d.est, d.nome, 0, d.min, new Date()]);
     if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, CI.length).setValues(rows);
   });
 }
 
-function excluirItem(id) {
+function excluirItem_(id) {
   return comLock_(() => {
     const sh = aba_(ABA_I, CI);
     sh.deleteRow(linhaDo_(sh, id));

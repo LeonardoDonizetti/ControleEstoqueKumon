@@ -20,7 +20,7 @@ header{background:var(--ink);color:var(--bg);padding:20px 16px 0}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 header .wrap{padding:0}
 h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800}
-.sub{margin:0 0 16px;opacity:.75}@media(max-width:600px){.sub{display:none}h1{margin-bottom:12px}}.lnk{background:none;border:0;color:inherit;text-decoration:underline;padding:0 4px;min-height:32px}
+header .sub{margin:0 0 16px;opacity:.75}@media(max-width:600px){header .sub{display:none}h1{margin-bottom:12px}}.lnk{background:none;border:0;color:inherit;text-decoration:underline;padding:0 4px;min-height:32px}
 .kpis{display:flex;flex-wrap:wrap;gap:10px 28px;margin-bottom:16px}
 .kpi b{display:block;font-size:26px;line-height:1.1;font-weight:800}
 .kpi span{font-size:14px;opacity:.75}
@@ -51,8 +51,14 @@ details.cat>summary::after{content:'';width:10px;height:10px;border-right:3px so
 details.cat[open]>summary::after{transform:rotate(-135deg)}
 .cat summary b{font-size:19px;font-weight:800}
 .cat summary .tag{margin-left:4px}
-.cat .body{padding:0 16px 16px}
+.cat .body{padding:0 16px 4px}
 .cat h3{font-size:15px;color:var(--mut);margin:12px 0 8px;font-weight:700}
+details.sub{border-top:1px solid var(--line)}
+details.sub>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 4px;cursor:pointer;min-height:52px;font-weight:700;font-size:17px}
+details.sub>summary::-webkit-details-marker{display:none}
+details.sub>summary::after{content:'';width:8px;height:8px;border-right:2.5px solid var(--mut);border-bottom:2.5px solid var(--mut);transform:rotate(45deg);margin-left:auto;flex:none}
+details.sub[open]>summary::after{transform:rotate(-135deg)}
+details.sub .tiles{padding-bottom:12px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .tile{border-radius:12px;background:var(--soft);padding:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;align-items:center;border:2px solid transparent}
 .tile.low{background:color-mix(in srgb,var(--amber) 20%,var(--soft));border-color:color-mix(in srgb,var(--amber) 60%,transparent)}
@@ -124,7 +130,7 @@ pre{background:var(--soft);padding:14px;border-radius:10px;white-space:pre-wrap;
 <button id="bNovo">Cadastrar item</button>
 <button id="bCompletar">Completar catálogo</button>
 <button id="bGerar">Gerar itens por estágio</button>
-<button id="bConf" hidden>Trocar planilha</button>
+<button id="bConf" hidden>Trocar senha ou planilha</button>
 </div></details>
 </div>
 <select id="fmat" hidden><option value=""></option></select><div id="fcat" hidden></div>
@@ -186,11 +192,12 @@ pre{background:var(--soft);padding:14px;border-radius:10px;white-space:pre-wrap;
 </form></dialog>
 
 <dialog id="dConf"><form method="dialog" id="fConf">
-<h3>Conectar à planilha</h3>
-<p style="margin:0">Cole o <b>URL do app da Web</b> que o Apps Script mostrou ao implantar. Ele começa com <code>https://script.google.com/macros/s/</code> e termina com <code>/exec</code>. Só precisa fazer isso uma vez em cada aparelho.</p>
-<label>URL do app da Web<input id="cUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" required></label>
+<h3>Entrar no estoque</h3>
+<p style="margin:0">Digite a senha do estoque. Cada aparelho pede uma vez só.</p>
+<label>Senha<input id="cSenha" type="password" autocomplete="current-password" required></label>
+<label id="cUrlBox">URL do app da Web (Apps Script)<input id="cUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
 <p class="note" id="cErr" style="margin:0"></p>
-<div class="acts"><button type="button" class="btn" data-close id="cCancel">Cancelar</button><button class="btn pri" id="cOk">Conectar</button></div>
+<div class="acts"><button type="button" class="btn" data-close id="cCancel">Cancelar</button><button class="btn pri" id="cOk">Entrar</button></div>
 </form></dialog>
 
 <dialog id="dMsg"><form method="dialog"><h3 id="msgTit"></h3><p id="msgTxt" style="margin:0"></p><div class="acts"><button class="btn" value="no" id="msgNo">Cancelar</button><button class="btn pri" value="yes" id="msgYes">OK</button></div></form></dialog>
@@ -255,21 +262,25 @@ function kpis(){
 let abertos=new Set();try{abertos=new Set(JSON.parse(localStorage.getItem('estoque.abertos')||'[]'))}catch{}
 function tile(it){const e=estado(it);const rot=it.nome||it.est||nomeDe(it);const sub=it.nome?[it.est].filter(Boolean).join(''):serieTD(it);const n=esc(nomeDe(it));const dis=somenteLeitura?'disabled':'';
  return `<div class="tile ${e==='ok'?'':e}" data-id="${esc(it.id)}"><button class="tn" data-a="edit" title="Editar ${n}">${esc(rot)}${sub?`<small>${esc(sub)}</small>`:''}</button><button class="q" data-a="mov" aria-label="${n}: ${it.qtd} em estoque. Registrar movimento">${it.qtd}</button><div class="pm"><button data-a="menos" aria-label="Tirar 1 de ${n}" ${dis}>−</button><button class="ed" data-a="num" aria-label="Digitar a quantidade de ${n}" title="Digitar a quantidade" ${dis}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button><button data-a="mais" aria-label="Pôr 1 em ${n}" ${dis}>+</button></div></div>`}
+let ultimaChave='';
 function render(){
  kpis();
  const q=$('busca').value.trim().toLowerCase(),fm=$('fmat').value,sb=$('sobaixo').getAttribute('aria-pressed')==='true';
  const vis=itens.filter(it=>(!fCat||it.cat===fCat)&&(!fm||it.mat===fm)&&(!sb||estado(it)!=='ok')&&(!q||(nomeDe(it)+' '+cat(it.cat).nome+' '+mat(it.mat).nome+' '+(it.est||'')).toLowerCase().includes(q)));
- if(!carregou){$('lista').innerHTML='';return}
+ if(!carregou){$('lista').innerHTML='';ultimaChave='';return}
  if(!itens.length){$('lista').innerHTML=`<div class="empty"><h3>Nenhum item cadastrado ainda</h3><p><button class="btn pri" id="bCat" ${somenteLeitura?'disabled':''}>Criar o catálogo completo</button></p><p class="note">Testes diagnósticos (Mat K2 a H, Port I2 a H, Ing K a H), testes de assimilação (Mat 4A a O, Port 4A a L, Ing 7A a O), livrinhos de Português 7A e 6A e textbooks de Inglês 7A a O. Todos começam com 0 e mínimo 3.</p></div>`;return}
  if(!vis.length){$('lista').innerHTML=`<div class="empty"><h3>Nada encontrado</h3><p>Mude a busca ou os filtros.</p></div>`;return}
  const filtrando=!!q||sb;
+ const chave=[q,sb,somenteLeitura,...abertos].join('|')+vis.map(i=>[i.id,i.cat,i.mat,i.est,i.nome,i.min].join(',')).join(';');
+ if(chave===ultimaChave&&$('lista').querySelector('.tiles')){vis.forEach(patch);return}
+ ultimaChave=chave;
  $('lista').innerHTML=CATS.map(c=>{
   const its=vis.filter(i=>cat(i.cat).id===c.id).sort((a,b)=>ordEst(a)-ordEst(b)||nomeDe(a).localeCompare(nomeDe(b),'pt'));
   if(!its.length)return'';
   const todos=itens.filter(i=>cat(i.cat).id===c.id),falta=todos.filter(i=>estado(i)!=='ok').length;
   const aberto=filtrando||abertos.has(c.id);
   const grupos=MATS.map(m=>[m,its.filter(i=>mat(i.mat).id===m.id)]).filter(g=>g[1].length);
-  return `<details class="cat" data-cat="${c.id}" style="--c:${c.c}" ${aberto?'open':''}><summary><b>${esc(c.nome)}</b><span class="note">${todos.length} itens</span>${falta?`<span class="tag low">${falta} pra repor</span>`:'<span class="tag ok">tudo ok</span>'}</summary><div class="body">${grupos.map(([m,l])=>`${grupos.length>1||m.id?`<h3>${esc(m.id?m.nome:'Outros')}</h3>`:''}<div class="tiles">${l.map(tile).join('')}</div>`).join('')}</div></details>`}).join('');
+  return `<details class="cat" data-cat="${c.id}" data-k="${c.id}" style="--c:${c.c}" ${aberto?'open':''}><summary><b>${esc(c.nome)}</b><span class="note">${todos.length} itens</span>${falta?`<span class="tag low">${falta} pra repor</span>`:'<span class="tag ok">tudo ok</span>'}</summary><div class="body">${grupos.map(([m,l])=>{const k=c.id+':'+(m.id||'x'),fm=l.filter(i=>estado(i)!=='ok').length;return `<details class="sub" data-k="${k}" ${filtrando||abertos.has(k)||grupos.length===1?'open':''}><summary><span>${esc(m.id?m.nome:'Outros')}</span><span class="note">${l.length}</span>${fm?`<span class="tag low">${fm} pra repor</span>`:''}</summary><div class="tiles">${l.map(tile).join('')}</div></details>`}).join('')}</div></details>`}).join('');
 }
 
 function renderRepor(){
@@ -292,12 +303,12 @@ $('busca').addEventListener('input',render);
 $('sobaixo').addEventListener('click',()=>{const b=$('sobaixo');b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');render()});
 $('menu').addEventListener('click',e=>{if(e.target.closest('.pop button'))$('menu').open=false});
 document.addEventListener('click',e=>{if(!e.target.closest('#menu'))$('menu').open=false});
-$('lista').addEventListener('toggle',e=>{const c=e.target.dataset?.cat;if(!c)return;e.target.open?abertos.add(c):abertos.delete(c);try{localStorage.setItem('estoque.abertos',JSON.stringify([...abertos]))}catch{}},true);
+$('lista').addEventListener('toggle',e=>{const c=e.target.dataset?.k;if(!c)return;e.target.open?abertos.add(c):abertos.delete(c);try{localStorage.setItem('estoque.abertos',JSON.stringify([...abertos]))}catch{}},true);
 
 // diálogos
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 function aviso(tit,txt,confirmar){return new Promise(r=>{$('msgTit').textContent=tit;$('msgTxt').textContent=txt;$('msgNo').hidden=!confirmar;const d=$('dMsg');d.returnValue='';d.onclose=()=>r(d.returnValue==='yes');d.showModal()})}
-const falha=e=>{const c=e?.code;if(c==='invalid_argument'&&!somenteLeitura){somenteLeitura=true;render();aviso('Sem permissão para alterar','Você pode ver o estoque, mas não alterar. Peça ao dono da página acesso de Colaborador.')}else if(c==='quota_exceeded'){aviso('Banco cheio','O limite de registros foi atingido. Apague movimentações ou itens antigos.')}else aviso('Não foi possível salvar','Verifique a conexão e tente de novo.')};
+const falha=e=>{if(e?.senha)return;const c=e?.code;if(c==='invalid_argument'&&!somenteLeitura){somenteLeitura=true;render();aviso('Sem permissão para alterar','Você pode ver o estoque, mas não alterar. Peça ao dono da página acesso de Colaborador.')}else if(c==='quota_exceeded'){aviso('Banco cheio','O limite de registros foi atingido. Apague movimentações ou itens antigos.')}else aviso('Não foi possível salvar','Verifique a conexão e tente de novo.')};
 
 // movimentação
 let movItem=null,movTipo='saida';
@@ -319,11 +330,41 @@ async function movimentar(id,tipo,q,obs){
  }catch(e){it.qtd=antes;render();falha(e)}finally{salvando.delete(id)}
 }
 
+// − / +: atualiza na hora e grava em lote depois de uma pausa
+const pend=new Map(),voando=new Map(),timers=new Map();
+const ocupado=()=>salvando.size||pend.size||voando.size;
+function patch(it){
+ const el=document.querySelector(`.tile[data-id="${CSS.escape(it.id)}"]`);
+ if(el){const e=estado(it);el.className='tile '+(e==='ok'?'':e);el.querySelector('.q').textContent=it.qtd}
+ const d=document.querySelector(`details.cat[data-cat="${it.cat}"]`);
+ if(d){const f=itens.filter(i=>i.cat===it.cat&&estado(i)!=='ok').length,t=d.querySelector('summary .tag');t.className='tag '+(f?'low':'ok');t.textContent=f?f+' pra repor':'tudo ok'}
+ const sd=document.querySelector(`details.sub[data-k="${it.cat}:${it.mat||'x'}"] > summary`);
+ if(sd){const f=itens.filter(i=>i.cat===it.cat&&i.mat===it.mat&&estado(i)!=='ok').length;let t=sd.querySelector('.tag');if(!f){t?.remove()}else{if(!t){t=document.createElement('span');t.className='tag low';sd.append(t)}t.textContent=f+' pra repor'}}
+ kpis();
+}
+function clique(it,d){
+ if(it.qtd+d<0)return;
+ it.qtd+=d;pend.set(it.id,(pend.get(it.id)||0)+d);patch(it);
+ clearTimeout(timers.get(it.id));timers.set(it.id,setTimeout(()=>enviar(it.id),700));
+}
+async function enviar(id){
+ timers.delete(id);
+ if(voando.has(id)){timers.set(id,setTimeout(()=>enviar(id),300));return}
+ const d=pend.get(id)||0;pend.delete(id);if(!d)return;
+ const it=itens.find(i=>i.id===id);if(!it)return;
+ voando.set(id,d);
+ const depois=it.qtd-(pend.get(id)||0),antes=depois-d;
+ try{await api.movimentar(it,d>0?'entrada':'saida',Math.abs(d),'',antes,depois)}
+ catch(e){const x=itens.find(i=>i.id===id);if(x){x.qtd-=d;patch(x)}falha(e)}
+ finally{voando.delete(id)}
+}
+addEventListener('pagehide',()=>{for(const id of [...timers.keys()]){clearTimeout(timers.get(id));enviar(id)}});
+
 $('lista').addEventListener('click',async e=>{
  if(e.target.id==='bCat'){completar(e.target);return}
  const a=e.target.closest('[data-a]');if(!a)return;const id=a.closest('[data-id]').dataset.id;const it=itens.find(i=>i.id===id);if(!it)return;
- if(a.dataset.a==='mais')movimentar(id,'entrada',1,'');
- else if(a.dataset.a==='menos'){if(it.qtd>0)movimentar(id,'saida',1,'')}
+ if(a.dataset.a==='mais')clique(it,1);
+ else if(a.dataset.a==='menos')clique(it,-1);
  else if(a.dataset.a==='mov'||a.dataset.a==='num'){if(!somenteLeitura)abrirMov(it,'ajuste')}
  else if(a.dataset.a==='edit')abrirItem(it);
 });
@@ -367,46 +408,47 @@ $('bCopiar').addEventListener('click',async()=>{const l=renderRepor();const hoje
 addEventListener('claude:export',e=>e.detail.setRows('#lista',itens.map(i=>({Item:nomeDe(i),Categoria:cat(i.cat).nome,'Matéria':mat(i.mat).nome,'Estágio':i.est||'',Quantidade:i.qtd,'Mínimo':i.min}))));
 
 // dados: no Claude usa o banco do artifact; no Google Apps Script usa a planilha
-const pegaItens=l=>l.map(x=>({id:String(x.id),cat:String(x.cat||'outro'),mat:String(x.mat||''),est:String(x.est||''),nome:String(x.nome||''),qtd:num(x.qtd),min:num(x.min)}));
+const pegaItens=l=>l.map(x=>{const id=String(x.id),v=(pend.has(id)||voando.has(id))&&itens.find(i=>i.id===id);return v?{...v}:({id:String(x.id),cat:String(x.cat||'outro'),mat:String(x.mat||''),est:String(x.est||''),nome:String(x.nome||''),qtd:num(x.qtd),min:num(x.min)})});
 function aplicar(st){itens=pegaItens(st.itens);movs=st.movs;carregou=true;status('');render();if(view==='repor')renderRepor();if(view==='hist')renderHist()}
-function apiPlanilha(){
- const gs=(fn,...a)=>new Promise((ok,err)=>google.script.run.withSuccessHandler(ok).withFailureHandler(err)[fn](...a));
- const w=async(fn,...a)=>aplicar(await gs(fn,...a));
- return{
-  iniciar(){const atualiza=()=>{if(!salvando.size)gs('listar').then(aplicar,()=>status('Não foi possível ler a planilha. Tentando de novo…'))};atualiza();setInterval(atualiza,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)atualiza()})},
-  movimentar:(it,tipo,q,obs)=>w('movimentar',it.id,tipo,q,obs,nomeDe(it)),
-  salvarItem:(id,d)=>w('salvarItem',id||'',{...d,nomeItem:nomeDe(d)}),
-  excluir:id=>w('excluirItem',id),
-  criarVarios:l=>w('criarVarios',l)};
-}
-const CHAVE_URL='estoque.planilhaUrl';
-const lerUrl=()=>{try{return localStorage.getItem(CHAVE_URL)||''}catch{return''}};
+// Endereço do Apps Script (protegido por senha no servidor). Vazio = pede no aparelho.
+const URL_PADRAO='';
+const CHAVE_URL='estoque.planilhaUrl',CHAVE_SENHA='estoque.senha';
+const ler=k=>{try{return localStorage.getItem(k)||''}catch{return''}};
+const gravar=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
+const lerUrl=()=>ler(CHAVE_URL)||URL_PADRAO;
 const urlValida=u=>/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(u.trim());
-function apiHttp(url){
- const resp=async r=>{if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(!j.ok)throw new Error(j.erro||'Erro na planilha');return j.data};
- const get=()=>fetch(url+'?fn=listar').then(resp);
- const post=(fn,...args)=>fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args})}).then(resp);
+function apiHttp(url,senha){
+ const resp=async r=>{if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(!j.ok){const e=new Error(j.erro||'Erro na planilha');if(j.erro==='SENHA_ERRADA'){e.senha=true;if(api===self)sair()}throw e}return j.data};
+ const post=(fn,...args)=>fetch(url,{method:'POST',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({senha,fn,args})}).then(resp);
  const w=async(fn,...a)=>aplicar(await post(fn,...a));
- return{
-  testar:get,
-  iniciar(){const atualiza=()=>{if(!salvando.size)get().then(aplicar,()=>status('Não foi possível ler a planilha. Confira a internet; tentando de novo em 30 s.'))};atualiza();setInterval(atualiza,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)atualiza()})},
+ let timer=null;
+ const self={
+  testar:()=>post('listar'),
+  iniciar(){const atualiza=()=>{if(!ocupado())post('listar').then(aplicar,e=>{if(!e.senha)status('Não foi possível ler a planilha. Confira a internet; tentando de novo em 30 s.')})};atualiza();timer=setInterval(atualiza,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&api===self)atualiza()})},
+  parar(){clearInterval(timer)},
   movimentar:(it,tipo,q,obs)=>w('movimentar',it.id,tipo,q,obs,nomeDe(it)),
   salvarItem:(id,d)=>w('salvarItem',id||'',{...d,nomeItem:nomeDe(d)}),
   excluir:id=>w('excluirItem',id),
   criarVarios:l=>w('criarVarios',l)};
+ return self;
 }
-function pedirUrl(){
- $('cUrl').value=lerUrl();$('cErr').textContent='';$('cCancel').hidden=!lerUrl();$('dConf').showModal();
+let saindo=false;
+function sair(){if(saindo)return;saindo=true;gravar(CHAVE_SENHA,'');api?.parar?.();api=null;itens=[];movs=[];carregou=false;render();kpis();status('Digite a senha para ver o estoque.');entrar('A senha mudou ou está errada. Digite de novo.')}
+function entrar(msg){
+ $('cSenha').value='';$('cUrl').value=lerUrl();$('cUrlBox').hidden=!!URL_PADRAO&&!ler(CHAVE_URL);
+ $('cErr').textContent=msg||'';$('cCancel').hidden=!api;if(!$('dConf').open)$('dConf').showModal();$('cSenha').focus();
 }
-$('bConf').addEventListener('click',pedirUrl);
-$('dConf').addEventListener('cancel',e=>{if(!lerUrl())e.preventDefault()});
+$('bConf').addEventListener('click',()=>{$('cUrlBox').hidden=false;entrar('')});
+$('dConf').addEventListener('cancel',e=>{if(!api)e.preventDefault()});
 $('fConf').addEventListener('submit',async e=>{
- e.preventDefault();const u=$('cUrl').value.trim();
- if(!urlValida(u)){$('cErr').textContent='Esse não parece o URL do app da Web. Ele termina com /exec.';return}
- $('cOk').disabled=true;$('cErr').textContent='Testando a conexão…';
- try{const a=apiHttp(u);aplicar(await a.testar());try{localStorage.setItem(CHAVE_URL,u)}catch{}
-  $('dConf').close();if(api)location.reload();else{api=a;api.iniciar()}}
- catch(err){$('cErr').textContent='Não consegui ler a planilha por esse link. Confira se a implantação está como "Qualquer pessoa" e se o Code.gs é a versão mais nova.'}
+ e.preventDefault();const u=($('cUrl').value.trim()||URL_PADRAO),pw=$('cSenha').value;
+ if(!urlValida(u)){$('cUrlBox').hidden=false;$('cErr').textContent='Cole o URL do app da Web. Ele termina com /exec.';return}
+ if(!pw)return;
+ $('cOk').disabled=true;$('cErr').textContent='Conferindo…';
+ try{const a=apiHttp(u,pw);const st=await a.testar();
+  gravar(CHAVE_URL,u===URL_PADRAO?'':u);gravar(CHAVE_SENHA,pw);saindo=false;
+  $('dConf').close();api?.parar?.();api=a;aplicar(st);api.iniciar()}
+ catch(err){$('cErr').textContent=err.senha?'Senha errada.':/tentativas/.test(err.message)?err.message:/configurada/.test(err.message)?'A senha ainda não foi configurada no Apps Script.':'Não consegui falar com a planilha. Confira a internet e se o Code.gs novo foi implantado.';saindo=false}
  finally{$('cOk').disabled=false}
 });
 function apiClaude(db){
@@ -434,10 +476,9 @@ function apiClaude(db){
 }
 render();kpis();
 (async()=>{
- if(typeof google!=='undefined'&&google.script?.run){api=apiPlanilha();api.iniciar();return}
  if(!window.claude?.use){
-  $('bConf').hidden=false;const u=lerUrl();
-  if(u){status('Carregando a planilha…');api=apiHttp(u);api.iniciar()}else{status('Conecte a planilha do Google para começar.');pedirUrl()}
+  $('bConf').hidden=false;const u=lerUrl(),pw=ler(CHAVE_SENHA);
+  if(u&&pw){status('Carregando a planilha…');api=apiHttp(u,pw);api.iniciar()}else{status('Digite a senha para ver o estoque.');entrar('')}
   return}
  const timer=setTimeout(()=>{if(!carregou)status('Não foi possível carregar o estoque ainda. Verifique a conexão; a página tenta de novo sozinha.')},10000);
  const db=await window.claude.use('db').catch(()=>null);
